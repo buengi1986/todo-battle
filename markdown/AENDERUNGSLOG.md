@@ -1,5 +1,7 @@
 # Änderungslog
 
+!!!debug=False bei veröffentlichung ändern!!!
+
 Alle wichtigen Änderungen am Projekt werden hier dokumentiert.
 
 Format:
