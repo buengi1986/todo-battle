@@ -2,41 +2,61 @@
 
 Alle wichtigen Änderungen am Projekt werden hier dokumentiert.
 
----
-
-## Version 0.1.0 - Datum
-
-### Neue Funktionen
-- 
-
-### Änderungen
-- 
-
-### Fehler behoben
-- 
-
-### Betroffene Dateien
-- 
-
-### Grund
-- 
-
-### Auswirkungen
-- 
+Format:
+- Neue Funktionen = neue Möglichkeiten
+- Änderungen = Anpassungen bestehender Funktionen
+- Fehler behoben = Bugfixes
+- Betroffene Dateien = geänderte Dateien
+- Grund = Warum wurde die Änderung gemacht
+- Auswirkungen = Was verändert sich dadurch
 
 ---
 
-## Version 0.0.1 - Datum
+# Version 0.1.0 - TT.MM.JJJJ
 
-### Neue Funktionen
+## Neue Funktionen
+- 
+
+## Änderungen
+- 
+
+## Fehler behoben
+- 
+
+## Dokumentation
+- 
+
+## Betroffene Dateien
+- 
+
+## Grund
+- 
+
+## Auswirkungen
+- 
+
+---
+
+# Version 0.0.1 - TT.MM.JJJJ
+
+## Neue Funktionen
 - Grundversion erstellt
 
-### Betroffene Dateien
+## Änderungen
+- 
+
+## Fehler behoben
+- 
+
+## Dokumentation
+- 
+
+## Betroffene Dateien
 - todo.py
 - templates/
 
-### Grund
+## Grund
 - Start des Projekts
 
-### Auswirkungen
+## Auswirkungen
 - Erste lauffähige Version von ToDo-Battle
