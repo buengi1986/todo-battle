@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ToDo-Battle - Login</title>
+<style>
+    body { font-family: Arial, sans-serif; background: #f4f4f9; padding: 15px; max-width: 420px; margin: 60px auto; box-sizing: border-box; }
+    .card { background: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); text-align: center; }
+    h1 { font-size: 22px; margin-top: 0; }
+    input { padding: 12px; font-size: 15px; margin: 8px 0; width: 100%; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; }
+    .btn { color: white; border: none; padding: 14px 20px; border-radius: 5px; cursor: pointer; font-weight: bold; font-size: 16px; width: 100%; box-sizing: border-box; background: #2196F3; }
+    .btn:hover { opacity: 0.9; }
+    .error-box { background: #fff5f5; color: #c53030; border: 1px solid #feb2b2; padding: 10px; border-radius: 5px; font-size: 14px; margin-bottom: 10px; }
+    .switch-link { margin-top: 15px; font-size: 14px; }
+    .switch-link a { color: #2b6cb0; text-decoration: none; font-weight: bold; }
+</style>
+</head>
+<body>
+<div class="card">
+    <h1>ToDo-Battle Login</h1>
+    {% if error %}<div class="error-box">{{ error }}</div>{% endif %}
+    <form action="/login" method="POST">
+        <input type="email" name="email" placeholder="E-Mail-Adresse" required autofocus>
+        <input type="password" name="passwort" placeholder="Passwort" required>
+        <button type="submit" class="btn">Einloggen</button>
+    </form>
+    <div class="switch-link">Noch keinen Haushalt? <a href="/register">Jetzt registrieren</a></div>
+</div>
+</body>
+</html>

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ToDo-Battle - Einrichtung</title>
+<style>
+    body { font-family: Arial, sans-serif; background: #f4f4f9; padding: 15px; max-width: 550px; margin: 20px auto; text-align: center; box-sizing: border-box; }
+    .card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); box-sizing: border-box; }
+    .btn { color: white; border: none; padding: 14px 20px; border-radius: 5px; cursor: pointer; font-weight: bold; font-size: 16px; margin: 5px 0; display: block; width: 100%; box-sizing: border-box; }
+    .btn:hover { opacity: 0.9; }
+    input { padding: 12px; font-size: 15px; margin: 10px 0; width: 100%; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; }
+    .member-list { background: #e2e8f0; padding: 15px; border-radius: 5px; margin: 15px 0; text-align: left; font-size: 14px; }
+    .member-section { background: #f7fafc; border: 1px solid #e2e8f0; padding: 15px; border-radius: 5px; margin-bottom: 20px; text-align: left; }
+    .invite-section { background: #ebf8ff; border: 1px dashed #63b3ed; padding: 15px; border-radius: 5px; margin-bottom: 20px; text-align: left; }
+    .invite-code { font-size: 24px; font-weight: bold; letter-spacing: 3px; color: #2b6cb0; background: white; padding: 10px; border-radius: 5px; text-align: center; margin: 10px 0; }
+    .status-msg { font-size: 13px; font-weight: bold; margin-top: 5px; }
+    .top-bar { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: #718096; margin-bottom: 15px; }
+    .top-bar a { color: #718096; }
+    @media (min-width: 600px) {
+        body { margin: 50px auto; padding: 20px; }
+        .card { padding: 30px; }
+    }
+</style>
+</head>
+<body>
+<div class="top-bar">
+    <span>Angemeldet als: <strong>{{ account_email }}</strong></span>
+    <a href="/logout">Ausloggen</a>
+</div>
+<div class="card">
+    <h1>Willkommen zum ToDo-Battle!</h1>
+    <p>Trage die Kämpfer für deinen Haushalt ein, damit das Battle beginnen kann.</p>
+
+    <div class="invite-section">
+        <strong style="color: #2b6cb0; display: block;">Euer Einladungscode</strong>
+        <p style="font-size: 13px; color: #4a5568; margin: 5px 0;">Gib diesen Code an dein Partner/Familienmitglied weiter, damit er sich bei der Registrierung eurem Haushalt anschließen kann (dann teilt ihr euch dieselbe Liste).</p>
+        <div class="invite-code">{{ einladungscode }}</div>
+        {% if haushalt_accounts %}
+        <p style="font-size: 12px; color: #718096; margin-top: 10px;">Bereits verknüpfte E-Mail-Adressen: {{ haushalt_accounts | join(', ') }}</p>
+        {% endif %}
+    </div>
+
+    <div class="member-section">
+        <strong style="color: #2b6cb0; display: block;">Kämpfer eintragen</strong>
+        <form action="/setup_app" method="POST">
+            <input type="text" name="mitglied_name" placeholder="Name des Mitglieds" required>
+            <button type="submit" class="btn" style="background: #2196F3;">Kämpfer hinzufügen</button>
+        </form>
+    </div>
+
+    {% if mitglieder %}
+    <div class="member-list">
+        <strong>Bereits eingetragene Kämpfer:</strong>
+        <ul>
+            {% for m in mitglieder %}
+            <li>{{ m.name }}</li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
+    <hr>
+
+    <div class="member-section" style="background: #f0fff4; border-color: #68d391;">
+        <strong style="color: #2f855a; display: block;">Backup direkt einspielen</strong>
+        <p style="font-size: 13px; color: #4a5568;">Lade eine alte .db-Datei hoch, um Kämpfer und Punkte für diesen Haushalt wiederherzustellen.</p>
+        <form id="directBackupForm">
+            <input type="file" id="backupFile" name="backup_file" accept=".db" required>
+            <button type="submit" class="btn" style="background: #38a169;">Backup einspielen & starten</button>
+            <div id="backupStatus" class="status-msg"></div>
+        </form>
+    </div>
+
+    <form action="/" method="GET">
+        <button type="submit" class="btn" style="background: #4CAF50;" {% if not mitglieder %}disabled{% endif %}>
+            Fertig! Battle starten
+        </button>
+    </form>
+</div>
+
+<script>
+document.getElementById('directBackupForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    const fileInput = document.getElementById('backupFile');
+    const statusDiv = document.getElementById('backupStatus');
+    if (fileInput.files.length === 0) return;
+
+    const formData = new FormData();
+    formData.append('backup_file', fileInput.files[0]);
+    statusDiv.style.color = '#3182ce';
+    statusDiv.innerText = 'Lade Backup hoch...';
+
+    fetch('/upload_backup', { method: 'POST', body: formData })
+        .then(r => r.json())
+        .then(data => {
+            if (data.success) {
+                statusDiv.style.color = '#38a169';
+                statusDiv.innerText = 'Erfolg! Leite weiter...';
+                setTimeout(() => { window.location.replace('/'); }, 800);
+            } else {
+                statusDiv.style.color = '#e53e3e';
+                statusDiv.innerText = 'Fehler: ' + data.error;
+            }
+        })
+        .catch(() => {
+            statusDiv.style.color = '#e53e3e';
+            statusDiv.innerText = 'Netzwerkfehler.';
+        });
+});
+</script>
+</body>
+</html>

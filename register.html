@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ToDo-Battle - Registrierung</title>
+<style>
+    body { font-family: Arial, sans-serif; background: #f4f4f9; padding: 15px; max-width: 420px; margin: 40px auto; box-sizing: border-box; }
+    .card { background: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); text-align: center; }
+    h1 { font-size: 22px; margin-top: 0; }
+    p { color: #4a5568; font-size: 14px; }
+    input { padding: 12px; font-size: 15px; margin: 8px 0; width: 100%; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; }
+    .btn { color: white; border: none; padding: 14px 20px; border-radius: 5px; cursor: pointer; font-weight: bold; font-size: 16px; width: 100%; box-sizing: border-box; background: #38a169; }
+    .btn:hover { opacity: 0.9; }
+    .error-box { background: #fff5f5; color: #c53030; border: 1px solid #feb2b2; padding: 10px; border-radius: 5px; font-size: 14px; margin-bottom: 10px; }
+    .switch-link { margin-top: 15px; font-size: 14px; }
+    .switch-link a { color: #2b6cb0; text-decoration: none; font-weight: bold; }
+    .tab-row { display: flex; gap: 8px; margin-bottom: 15px; }
+    .tab-btn { flex: 1; padding: 10px; border: 1px solid #cbd5e0; background: #f7fafc; border-radius: 5px; cursor: pointer; font-weight: bold; font-size: 13px; color: #4a5568; }
+    .tab-btn.active { background: #2b6cb0; color: white; border-color: #2b6cb0; }
+    .invite-box { display: none; }
+</style>
+</head>
+<body>
+<div class="card">
+    <h1>Haushalt beitreten oder erstellen</h1>
+    {% if error %}<div class="error-box">{{ error }}</div>{% endif %}
+
+    <div class="tab-row">
+        <button type="button" class="tab-btn active" id="tab-neu" onclick="setModus('neu')">Neuer Haushalt</button>
+        <button type="button" class="tab-btn" id="tab-beitreten" onclick="setModus('beitreten')">Haushalt beitreten</button>
+    </div>
+
+    <p id="modus-erklaerung">Du erstellst einen neuen, privaten Haushalt mit eigener Kämpfer-Liste.</p>
+
+    <form action="/register" method="POST">
+        <input type="hidden" name="modus" id="modus-feld" value="neu">
+        <input type="email" name="email" placeholder="E-Mail-Adresse" required autofocus>
+        <input type="password" name="passwort" placeholder="Passwort (mind. 4 Zeichen)" required>
+        <input type="password" name="passwort_wiederholen" placeholder="Passwort wiederholen" required>
+
+        <div class="invite-box" id="invite-box">
+            <input type="text" name="einladungscode" placeholder="Einladungscode (z.B. 7K2P9Q)" maxlength="6" style="text-transform: uppercase;">
+        </div>
+
+        <button type="submit" class="btn">Los geht's</button>
+    </form>
+    <div class="switch-link">Schon registriert? <a href="/login">Zum Login</a></div>
+</div>
+
+<script>
+    function setModus(modus) {
+        document.getElementById('modus-feld').value = modus;
+        document.getElementById('tab-neu').classList.toggle('active', modus === 'neu');
+        document.getElementById('tab-beitreten').classList.toggle('active', modus === 'beitreten');
+        document.getElementById('invite-box').style.display = modus === 'beitreten' ? 'block' : 'none';
+        document.getElementById('modus-erklaerung').innerText = modus === 'beitreten'
+            ? 'Frag ein Haushaltsmitglied nach dem Einladungscode (zu finden unten auf der Einrichtungsseite).'
+            : 'Du erstellst einen neuen, privaten Haushalt mit eigener Kämpfer-Liste.';
+    }
+</script>
+</body>
+</html>

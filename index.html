@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ToDo-Battle</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<style>
+    body { font-family: Arial, sans-serif; background: #f4f4f9; padding: 10px; max-width: 800px; margin: 0 auto; padding-bottom: 60px; box-sizing: border-box; }
+    .header-container { display: flex; flex-direction: column; gap: 10px; margin-bottom: 15px; }
+    .top-row { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: #718096; }
+    .top-row a { color: #718096; }
+    .datetime-display { font-size: 14px; font-weight: bold; color: #4a5568; background: #e2e8f0; padding: 8px 15px; border-radius: 20px; text-align: center; box-sizing: border-box; }
+    .card { background: white; padding: 15px; margin: 10px 0; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+    .btn { background: #4CAF50; color: white; border: none; padding: 12px 15px; border-radius: 5px; cursor: pointer; font-weight: bold; font-size: 14px; }
+    .btn:hover { background: #45a049; }
+    .btn-small { padding: 8px 10px; font-size: 12px; }
+    .action-bar { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
+    input, select { padding: 12px; font-size: 14px; margin: 5px 0; width: 100%; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; }
+    .table-responsive { width: 100%; overflow-x: auto; margin-top: 10px; }
+    table { width: 100%; border-collapse: collapse; background: white; min-width: 450px; }
+    th, td { border: 1px solid #ddd; padding: 8px 10px; text-align: left; font-size: 13px; }
+    th { background-color: #e2e8f0; }
+    .flex-container { display: flex; flex-direction: column; gap: 15px; }
+    .flex-child { flex: 1; margin: 0; }
+    .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); padding: 10px; box-sizing: border-box; }
+    .modal-content { background-color: white; margin: 5% auto; padding: 20px; border-radius: 8px; width: 100%; max-width: 500px; position: relative; max-height: 90vh; overflow-y: auto; box-sizing: border-box; }
+    .close-btn { position: absolute; right: 15px; top: 10px; font-size: 28px; cursor: pointer; font-weight: bold; color: #aaa; }
+    .close-btn:hover { color: black; }
+    .edit-row { border-bottom: 1px solid #eee; padding: 12px 0; }
+    .edit-row form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .edit-row form input[type="text"] { flex: 1; min-width: 140px; margin: 0; }
+    .error-modal-content { border-top: 6px solid #e53e3e; text-align: center; }
+    .footer-bar { display: flex; flex-direction: column; gap: 15px; align-items: center; text-align: center; margin-top: 40px; padding-top: 15px; border-top: 1px solid #cbd5e0; color: #718096; font-size: 13px; }
+    .footer-right { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; align-items: center; }
+    .danger-trigger { cursor: pointer; opacity: 0.5; font-size: 18px; padding: 5px; }
+    .danger-trigger:hover { opacity: 1; }
+    .hidden-danger-input { display: none; flex-direction: column; gap: 10px; margin-top: 10px; background: #fff5f5; border: 1px dashed #feb2b2; padding: 15px; border-radius: 5px; }
+    .backup-btn { background: #718096; color: white; padding: 6px 10px; border-radius: 4px; font-size: 12px; text-decoration: none; font-weight: bold; cursor: pointer; border: none; }
+    .backup-btn:hover { background: #4a5568; }
+    .archive-list { padding-left: 0; list-style: none; }
+    .archive-item { margin-bottom: 10px; display: flex; align-items: flex-start; gap: 10px; background: #fff; padding: 8px; border-radius: 4px; border: 1px solid #e2e8f0; }
+    .card-buttons-inline { display: flex; gap: 8px; margin-bottom: 10px; }
+    .filter-row { display: flex; flex-direction: column; gap: 10px; margin-bottom: 15px; }
+    .chart-wrap { max-width: 260px; margin: 0 auto; }
+    @media (min-width: 600px) {
+        body { padding: 20px; }
+        .action-bar { flex-direction: row; }
+        .action-bar .btn { flex: 1; }
+        .flex-container { flex-direction: row; }
+        .footer-bar { flex-direction: row; justify-content: space-between; text-align: left; }
+        .filter-row { flex-direction: row; }
+    }
+</style>
+<script>
+    function confirmReset() { return confirm("Wirklich ALLE Daten unwiderruflich löschen?"); }
+    function openModal(id) { document.getElementById(id).style.display = "block"; }
+    function closeModal(id) { document.getElementById(id).style.display = "none"; }
+    window.onclick = function(event) { if (event.target.className === "modal") { event.target.style.display = "none"; } }
+
+    function updateClock() {
+        const jetzt = new Date();
+        const optionen = { weekday: 'long', year: 'numeric', month: '2-digit', day: '2-digit' };
+        const datumString = jetzt.toLocaleDateString('de-DE', optionen);
+        const stunden = String(jetzt.getHours()).padStart(2, '0');
+        const minuten = String(jetzt.getMinutes()).padStart(2, '0');
+        document.getElementById('liveClock').innerText = datumString + " - " + stunden + ":" + minuten + " Uhr";
+    }
+
+    function setCurrentTimeForInput() {
+        const jetzt = new Date();
+        jetzt.setMinutes(jetzt.getMinutes() - jetzt.getTimezoneOffset());
+        document.getElementById('wunsch_zeitpunkt').value = jetzt.toISOString().slice(0, 16);
+    }
+
+    function heuteSetzen() {
+        document.getElementById('historyCalendar').value = new Date().toISOString().slice(0, 10);
+        filterHistorie();
+    }
+
+    function filterHistorie() {
+        const selectedDate = document.getElementById('historyCalendar').value;
+        const selectedWer = document.getElementById('historyWerFilter').value;
+        const rows = document.querySelectorAll('.history-row');
+        const noEntryMsg = document.getElementById('no-history-msg');
+        let visibleCount = 0;
+        rows.forEach(function (row) {
+            const passtDatum = !selectedDate || row.getAttribute('data-date') === selectedDate;
+            const passtWer = !selectedWer || row.getAttribute('data-member') === selectedWer;
+            if (passtDatum && passtWer) {
+                row.style.display = '';
+                visibleCount++;
+            } else {
+                row.style.display = 'none';
+            }
+        });
+        noEntryMsg.style.display = visibleCount === 0 ? '' : 'none';
+    }
+
+    function triggerAbhaken(historieId) {
+        document.getElementById('abhaken_historie_id').value = historieId;
+        openModal('abhakenModal');
+    }
+
+    async function handleAsyncForm(event, url, isReset) {
+        event.preventDefault();
+        if (isReset && !confirmReset()) return;
+        const formData = new FormData(event.target);
+        try {
+            const response = await fetch(url, { method: 'POST', body: formData });
+            const result = await response.json();
+            if (result.success) {
+                if (isReset) { window.location.href = "/einrichtung"; } else { window.location.reload(); }
+            } else {
+                document.getElementById('errorMessageText').innerText = result.error || "Unbekannter Fehler.";
+                openModal('errorModal');
+            }
+        } catch (e) {
+            document.getElementById('errorMessageText').innerText = "Verbindung zum Server fehlgeschlagen.";
+            openModal('errorModal');
+        }
+    }
+
+    function handleMitgliedAction(event, url, submitterValue) {
+        event.preventDefault();
+        const form = event.target;
+        const formData = new FormData(form);
+        if (submitterValue) { formData.append('aktion', submitterValue); }
+        localStorage.setItem('openManageMitgliederModal', 'true');
+        fetch(url, { method: 'POST', body: formData })
+            .then(r => r.json())
+            .then(result => {
+                if (result.success) {
+                    window.location.reload();
+                } else {
+                    localStorage.removeItem('openManageMitgliederModal');
+                    document.getElementById('errorMessageText').innerText = result.error || "Unbekannter Fehler.";
+                    openModal('errorModal');
+                }
+            })
+            .catch(() => {
+                localStorage.removeItem('openManageMitgliederModal');
+                document.getElementById('errorMessageText').innerText = "Verbindung zum Server fehlgeschlagen.";
+                openModal('errorModal');
+            });
+    }
+
+    function toggleDangerZone() {
+        const box = document.getElementById('dangerBox');
+        box.style.display = (box.style.display === 'none' || box.style.display === '') ? 'flex' : 'none';
+    }
+
+    window.onload = function () {
+        updateClock();
+        setInterval(updateClock, 1000);
+        setCurrentTimeForInput();
+        document.getElementById('historyCalendar').value = new Date().toISOString().slice(0, 10);
+        filterHistorie();
+        if (localStorage.getItem('openManageMitgliederModal') === 'true') {
+            localStorage.removeItem('openManageMitgliederModal');
+            openModal('manageMitgliederModal');
+        }
+
+        const chartDaten = {{ chart_daten | tojson }};
+        if (chartDaten.length > 0) {
+            const ctx = document.getElementById('punkteChart');
+            new Chart(ctx, {
+                type: 'pie',
+                data: {
+                    labels: chartDaten.map(d => d.name),
+                    datasets: [{
+                        data: chartDaten.map(d => d.summe),
+                        backgroundColor: ['#4CAF50', '#2196F3', '#FF9800', '#9C27B0', '#e53e3e', '#38a169', '#718096']
+                    }]
+                },
+                options: { plugins: { legend: { position: 'bottom' } } }
+            });
+        }
+    };
+</script>
+</head>
+<body>
+
+<div class="top-row">
+    <span>Angemeldet als: <strong>{{ account_email }}</strong></span>
+    <a href="/logout">Ausloggen</a>
+</div>
+
+<div class="header-container">
+    <h1 style="margin: 0; text-align: center;">ToDo-Battle</h1>
+    <div id="liveClock" class="datetime-display">Lade Zeit...</div>
+</div>
+
+<div class="card" style="background: #e6fffa; border-left: 5px solid #319795;">
+    <h2>Punktestand:</h2>
+    {% for mitglied in mitglieder %}
+        <p style="font-size: 18px;"><strong>{{ mitglied.name }}:</strong> {{ mitglied.punkte | pkt }} Punkte</p>
+    {% endfor %}
+</div>
+
+{% if chart_daten %}
+<div class="card">
+    <h2>Wer hat wie viel gemacht?</h2>
+    <div class="chart-wrap">
+        <canvas id="punkteChart"></canvas>
+    </div>
+</div>
+{% endif %}
+
+<div class="action-bar">
+    <button class="btn" style="background: #4a5568; font-size: 13px;" onclick="openModal('manageAufgabenModal')">Aufgaben verwalten</button>
+    <button class="btn" style="background: #2b6cb0; font-size: 13px;" onclick="openModal('manageMitgliederModal')">Kämpfer verwalten</button>
+</div>
+
+<div class="flex-container">
+    <!-- AUFGABE ERLEDIGT -->
+    <div class="card flex-child" style="background: #e6fffa; border-left: 5px solid #4CAF50;">
+        <h2>Aufgabe erledigt?</h2>
+        <form onsubmit="handleAsyncForm(event, '/erledige_aufgabe', false)">
+            <label>Wer?</label>
+            <select name="mitglied_id">
+                {% for mitglied in mitglieder %}
+                <option value="{{ mitglied.id }}">{{ mitglied.name }}</option>
+                {% endfor %}
+            </select>
+            <label>Was wurde erledigt?</label>
+            <select name="aufgabe_id">
+                {% for aufgabe in aufgaben %}
+                <option value="{{ aufgabe.id }}">{{ aufgabe.name }} (+{{ aufgabe.punkte | pkt }} P)</option>
+                {% else %}
+                <option disabled>Noch keine Aufgaben angelegt</option>
+                {% endfor %}
+            </select>
+            <label style="margin-top: 10px; display: block;">Wann erledigt?</label>
+            <input type="datetime-local" id="wunsch_zeitpunkt" name="wunsch_zeitpunkt" required>
+            <br><br>
+            <button type="submit" class="btn" style="width: 100%;">Punkte gutschreiben</button>
+        </form>
+    </div>
+
+    <!-- WUENSCHE FUER GUTSCHEIN -->
+    <div class="card flex-child" style="background: #e6fffa; border-left: 5px solid #FF9800;">
+        <h2>Wünsche für Gutschein</h2>
+        <div class="card-buttons-inline">
+            <button type="button" class="btn btn-small" style="background: #9C27B0;" onclick="openModal('gutscheinModal')">Neu erstellen</button>
+            <button type="button" class="btn btn-small" style="background: #4a5568;" onclick="openModal('manageGutscheineModal')">Verwalten</button>
+        </div>
+        <form onsubmit="handleAsyncForm(event, '/gutschein_einloesen', false)">
+            <label>Welcher Gutschein?</label>
+            <select name="gutschein_id">
+                {% for g in gutscheine %}
+                <option value="{{ g.id }}">{{ g.ziel_person }} bekommt: "{{ g.name }}" ({{ g.kosten | pkt }} P.)</option>
+                {% else %}
+                <option disabled>Noch keine Wünsche vorhanden</option>
+                {% endfor %}
+            </select>
+            <br><br>
+            <button type="submit" class="btn" style="background: #FF9800; width: 100%;">Speichern</button>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL: KAEMPFER VERWALTEN -->
+<div id="manageMitgliederModal" class="modal">
+    <div class="modal-content">
+        <span class="close-btn" onclick="closeModal('manageMitgliederModal')">&times;</span>
+        <h2>Kämpfer verwalten</h2>
+        {% for mitglied in mitglieder %}
+        <div class="edit-row">
+            <form onsubmit="handleMitgliedAction(event, '/edit_mitglied', event.submitter.value)">
+                <input type="hidden" name="mitglied_id" value="{{ mitglied.id }}">
+                <input type="text" name="mitglied_name" value="{{ mitglied.name }}" required>
+                <button type="submit" value="speichern" class="btn" style="background:#4CAF50; padding:10px;">Speichern</button>
+                <button type="submit" value="loeschen" class="btn" style="background:#e53e3e; padding:10px;" onclick="return confirm('Wirklich löschen?')">Löschen</button>
+            </form>
+        </div>
+        {% else %}
+        <p>Noch keine Kämpfer vorhanden.</p>
+        {% endfor %}
+
+        <div style="margin-top: 20px; background: #f7fafc; padding: 15px; border-radius: 6px; border: 1px solid #e2e8f0;">
+            <strong style="display:block; margin-bottom: 5px;">Neuen Kämpfer hinzufügen:</strong>
+            <form onsubmit="handleMitgliedAction(event, '/neues_mitglied', null)">
+                <input type="text" name="neuer_name" placeholder="Name des neuen Kämpfers" required>
+                <button type="submit" class="btn" style="background:#2b6cb0; width:100%;">Hinzufügen</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: NEUER GUTSCHEIN (WUNSCH) -->
+<div id="gutscheinModal" class="modal">
+    <div class="modal-content">
+        <span class="close-btn" onclick="closeModal('gutscheinModal')">&times;</span>
+        <h2>Neuen Wunsch erstellen</h2>
+        <form action="/neuer_gutschein" method="POST">
+            <input type="text" name="g_name" placeholder="Was? (z.B. 1x Kinoabend)" required>
+            <input type="text" inputmode="decimal" name="g_kosten" placeholder="Punkte (z.B. 15 oder 1,5)" required>
+            <label style="display:block; margin-top:10px;">Von:</label>
+            <select name="g_ersteller">
+                {% for m in mitglieder %}<option value="{{ m.name }}">{{ m.name }}</option>{% endfor %}
+            </select>
+            <label style="display:block; margin-top:10px;">Für:</label>
+            <select name="g_ziel">
+                {% for m in mitglieder %}<option value="{{ m.name }}">{{ m.name }}</option>{% endfor %}
+            </select>
+            <br><br>
+            <button type="submit" class="btn" style="background: #9C27B0; width: 100%;">Speichern</button>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL: AUFGABEN VERWALTEN (inkl. neue Aufgabe) -->
+<div id="manageAufgabenModal" class="modal">
+    <div class="modal-content">
+        <span class="close-btn" onclick="closeModal('manageAufgabenModal')">&times;</span>
+        <h2>Aufgaben verwalten</h2>
+
+        <div style="margin-bottom: 20px; background: #f7fafc; padding: 15px; border-radius: 6px; border: 1px solid #e2e8f0;">
+            <strong style="display:block; margin-bottom: 5px;">Neue Aufgabe erstellen:</strong>
+            <form action="/neue_aufgabe" method="POST">
+                <input type="text" name="aufgaben_name" placeholder="z.B. Wäsche aufhängen" required>
+                <input type="text" inputmode="decimal" name="aufgaben_punkte" placeholder="Punkte (z.B. 30 oder 1,5)" required>
+                <button type="submit" class="btn" style="background: #2196F3; width: 100%;">Aufgabe speichern</button>
+            </form>
+        </div>
+
+        {% for aufgabe in aufgaben %}
+        <div class="edit-row">
+            <form action="/edit_aufgabe" method="POST">
+                <input type="hidden" name="aufgabe_id" value="{{ aufgabe.id }}">
+                <input type="text" name="aufgabe_name" value="{{ aufgabe.name }}" required>
+                <input type="text" inputmode="decimal" name="aufgabe_punkte" value="{{ aufgabe.punkte | pkt }}" required style="max-width: 80px;">
+                <button type="submit" name="aktion" value="speichern" class="btn" style="background:#4CAF50; padding:10px;">Speichern</button>
+                <button type="submit" name="aktion" value="loeschen" class="btn" style="background:#e53e3e; padding:10px;">Löschen</button>
+            </form>
+        </div>
+        {% else %}
+        <p>Noch keine Aufgaben vorhanden.</p>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- MODAL: GUTSCHEINE VERWALTEN -->
+<div id="manageGutscheineModal" class="modal">
+    <div class="modal-content" style="max-width: 550px;">
+        <span class="close-btn" onclick="closeModal('manageGutscheineModal')">&times;</span>
+        <h2>Wünsche verwalten</h2>
+        {% for g in gutscheine %}
+        <div class="edit-row">
+            <form action="/edit_gutschein" method="POST" style="flex-direction: column; align-items: stretch;">
+                <input type="hidden" name="gutschein_id" value="{{ g.id }}">
+                <input type="text" name="g_name" value="{{ g.name }}" required>
+                <input type="text" inputmode="decimal" name="g_kosten" value="{{ g.kosten | pkt }}" required>
+                <select name="g_ersteller">
+                    {% for m in mitglieder %}<option value="{{ m.name }}" {% if m.name == g.erstellt_von %}selected{% endif %}>von: {{ m.name }}</option>{% endfor %}
+                </select>
+                <select name="g_ziel">
+                    {% for m in mitglieder %}<option value="{{ m.name }}" {% if m.name == g.ziel_person %}selected{% endif %}>für: {{ m.name }}</option>{% endfor %}
+                </select>
+                <div style="display:flex; gap:5px;">
+                    <button type="submit" name="aktion" value="speichern" class="btn" style="background:#4CAF50; flex:1;">Speichern</button>
+                    <button type="submit" name="aktion" value="loeschen" class="btn" style="background:#e53e3e; flex:1;">Löschen</button>
+                </div>
+            </form>
+        </div>
+        {% else %}
+        <p>Noch keine Wünsche vorhanden.</p>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- MODAL: ERROR -->
+<div id="errorModal" class="modal">
+    <div class="modal-content error-modal-content">
+        <h3 style="color: #e53e3e;">Aktion abgebrochen</h3>
+        <p id="errorMessageText" style="font-weight: bold;"></p>
+        <button class="btn" style="background: #e53e3e; width: 120px;" onclick="closeModal('errorModal')">OK</button>
+    </div>
+</div>
+
+<!-- MODAL: PASSWORT AENDERN -->
+<div id="passwordModal" class="modal">
+    <div class="modal-content">
+        <span class="close-btn" onclick="closeModal('passwordModal')">&times;</span>
+        <h2>Passwort ändern</h2>
+        <form onsubmit="handleAsyncForm(event, '/change_password', false)">
+            <label>Aktuelles Passwort:</label>
+            <input type="password" name="altes_passwort" required>
+            <label style="margin-top: 10px; display:block;">Neues Passwort:</label>
+            <input type="password" name="neues_passwort" required>
+            <br><br>
+            <button type="submit" class="btn" style="background: #2b6cb0; width: 100%;">Passwort aktualisieren</button>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL: GUTSCHEIN ABHAKEN -->
+<div id="abhakenModal" class="modal">
+    <div class="modal-content">
+        <span class="close-btn" onclick="closeModal('abhakenModal')">&times;</span>
+        <h2>Gutschein als erledigt markieren</h2>
+        <form onsubmit="handleAsyncForm(event, '/abhaken_gutschein', false)">
+            <input type="hidden" id="abhaken_historie_id" name="historie_id">
+            <button type="submit" class="btn" style="background: #4CAF50; width: 100%;">Bestätigen</button>
+        </form>
+    </div>
+</div>
+
+<!-- HISTORIE -->
+<div class="card" style="background: #eef2f7;">
+    <h2>Historie & Verlauf</h2>
+    <div class="filter-row">
+        <div style="flex: 1;">
+            <label style="font-weight: bold; display: block; margin-bottom: 5px;">Datum:</label>
+            <div style="display: flex; gap: 8px;">
+                <input type="date" id="historyCalendar" onchange="filterHistorie()" style="margin: 0;">
+                <button class="btn" style="background: #718096; padding: 10px;" onclick="heuteSetzen()">Heute</button>
+            </div>
+        </div>
+        <div style="flex: 1;">
+            <label style="font-weight: bold; display: block; margin-bottom: 5px;">Wer:</label>
+            <select id="historyWerFilter" onchange="filterHistorie()" style="margin: 0;">
+                <option value="">Alle</option>
+                {% for m in mitglieder %}
+                <option value="{{ m.name }}">{{ m.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+    </div>
+    <div style="margin-bottom: 10px;">
+        <button class="btn" style="background: #718096; padding: 8px 12px; font-size: 12px;" onclick="document.getElementById('historyCalendar').value=''; document.getElementById('historyWerFilter').value=''; filterHistorie();">Alle anzeigen</button>
+    </div>
+
+    <div class="table-responsive">
+        <table id="historyTable">
+            <thead>
+                <tr><th>Datum/Zeit</th><th>Wer</th><th>Aktion</th><th>Punkte</th></tr>
+            </thead>
+            <tbody>
+                {% for eintrag in historie %}
+                <tr class="history-row" data-date="{{ eintrag.nur_datum }}" data-member="{{ eintrag.mitglied_name }}">
+                    <td>{{ eintrag.datum }}</td>
+                    <td>{{ eintrag.mitglied_name }}</td>
+                    <td>{{ eintrag.aktion }} {% if eintrag.status == 'erledigt' %}<span style="color:#319795; font-weight:bold;">[ERLEDIGT]</span>{% endif %}</td>
+                    <td style="color: {% if eintrag.punkte_effekt > 0 %}green{% else %}red{% endif %};"><strong>{{ eintrag.punkte_effekt | pkt }}</strong></td>
+                </tr>
+                {% endfor %}
+                <tr id="no-history-msg" style="display: none;"><td colspan="4" style="text-align: center; color: #718096; font-style: italic;">Keine Einträge gefunden.</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h3 style="margin-top: 30px; border-top: 2px dashed #cbd5e0; padding-top: 15px; color: #b7791f;">Gutscheine</h3>
+    <div class="archive-list">
+        {% set hat_offene = false %}
+        {% for eintrag in historie %}
+        {% if eintrag.status == 'eingeloest' %}
+        {% set hat_offene = true %}
+        <div class="archive-item">
+            <input type="checkbox" onclick="triggerAbhaken('{{ eintrag.id }}')">
+            <span><strong>{{ eintrag.datum }}</strong> - {{ eintrag.mitglied_name }}: {{ eintrag.aktion }}</span>
+        </div>
+        {% endif %}
+        {% endfor %}
+        {% if not hat_offene %}
+        <p style="color: #718096; font-style: italic;">Aktuell keine offenen Gutscheine.</p>
+        {% endif %}
+    </div>
+</div>
+
+<div class="footer-bar">
+    <div>ToDo-Battle</div>
+    <div class="footer-right">
+        <button class="backup-btn" style="background:#2b6cb0;" onclick="openModal('passwordModal')">Passwort ändern</button>
+        <a href="/download_backup" class="backup-btn">Backup sichern</a>
+        <button class="backup-btn" style="background:#4a5568;" onclick="openModal('restoreModal')">Backup einspielen</button>
+        <div class="danger-trigger" onclick="toggleDangerZone()">Reset</div>
+    </div>
+</div>
+
+<div id="dangerBox" class="hidden-danger-input">
+    <form onsubmit="handleAsyncForm(event, '/reset_app', true)" style="display: flex; flex-direction: column; gap: 10px; width: 100%;">
+        <span style="color: #e53e3e; font-weight: bold; text-align: center;">Komplett-Reset:</span>
+        <input type="password" name="reset_password" placeholder="Dein Account-Passwort" required>
+        <button type="submit" class="btn" style="background: #e53e3e; width: 100%;">App plattmachen</button>
+    </form>
+</div>
+
+<div id="restoreModal" class="modal">
+    <div class="modal-content">
+        <span class="close-btn" onclick="closeModal('restoreModal')">&times;</span>
+        <h2>Backup wiederherstellen</h2>
+        <form onsubmit="handleAsyncForm(event, '/upload_backup', false)">
+            <input type="file" name="backup_file" accept=".db" required>
+            <br><br>
+            <button type="submit" class="btn" style="background: #4a5568; width: 100%;">Backup einspielen</button>
+        </form>
+    </div>
+</div>
+
+</body>
+</html>
