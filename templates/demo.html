@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>ToDo-Battle Gast-Demo</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/demo.css', v='20260831-v9') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/tutorial.css', v='20260831-v9') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/mobile.css', v='20260831-v4') }}">
+</head>
+<body>
+<header class="demo-header">
+    <div><span class="demo-label">Lokale Gast-Demo</span><h1>🚀 ToDo-Battle ausprobieren</h1></div>
+    <div class="demo-timer">Endet automatisch in <strong id="demoTimer">24:00:00</strong></div>
+</header>
+
+<main>
+    <section class="demo-notice">
+        <strong>Nur deine Demo</strong>
+        <span>Namen, Aufgaben, Punkte und Gutscheine bleiben ausschließlich in diesem Browser. Andere Besucher können sie nicht sehen.</span>
+    </section>
+
+    <section id="tutorial" class="card tutorial-panel" aria-labelledby="tutorialTitle">
+        <div class="tutorial-copy">
+            <span id="tutorialProgress" class="tutorial-progress"></span>
+            <h2 id="tutorialTitle"></h2>
+            <p id="tutorialText"></p>
+        </div>
+        <div class="tutorial-buttons">
+            <button id="tutorialSkip" class="secondary" type="button">Tutorial überspringen</button>
+        </div>
+    </section>
+
+    <section class="demo-grid">
+        <article class="card">
+            <h2>Kämpfer und Punkte</h2>
+            <form id="memberForm" class="inline-form"><input id="memberName" maxlength="40" placeholder="Name hinzufügen" required><button>Hinzufügen</button></form>
+            <div id="members"></div>
+        </article>
+
+        <article class="card">
+            <h2>Aufgaben</h2>
+            <form id="taskForm" class="inline-form"><input id="taskName" maxlength="80" placeholder="Neue Aufgabe" required><input id="taskPoints" type="number" min="0" max="100" value="5" required><button>Hinzufügen</button></form>
+            <label>Wer erledigt die Aufgabe?<select id="activeMember"></select></label>
+            <div id="tasks" class="item-list"></div>
+        </article>
+
+        <article class="card">
+            <h2>Gutscheine</h2>
+            <form id="voucherForm" class="inline-form"><input id="voucherName" maxlength="80" placeholder="Neue Belohnung" required><input id="voucherPoints" type="number" min="1" max="500" value="10" required><button>Hinzufügen</button></form>
+            <div id="vouchers" class="item-list"></div>
+        </article>
+
+        <article class="card rewards-card">
+            <h2>Tutorial-Erfolge</h2>
+            <div id="rewards" class="rewards"></div>
+        </article>
+
+        <article class="card leaderboard-card">
+            <h2>Bestenliste</h2>
+            <p class="card-help">Wer sammelt in eurem Demo-Haushalt die meisten Punkte?</p>
+            <div id="leaderboard" class="leaderboard"></div>
+        </article>
+    </section>
+
+    <section class="card history-card"><h2>Was wurde erledigt?</h2><div id="history"></div></section>
+
+    <div class="demo-actions">
+        <a class="demo-register-link" href="{{ url_for('register') }}">Echtes Konto erstellen und Tutorial fortsetzen</a>
+        <button id="restartTutorial" class="secondary" type="button">Tutorial erneut zeigen</button>
+        <button id="resetDemo" class="secondary" type="button">Demo zurücksetzen</button>
+        <form id="endDemoForm" action="{{ url_for('demo_beenden') }}" method="post">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <button class="danger" type="submit">Demo beenden</button>
+        </form>
+    </div>
+</main>
+
+<script>
+const DEMO_KEY = 'todobattle_demo_v1';
+const DEMO_ENDE = {{ demo_endet_am }} * 1000;
+const DEMO_NEU = {{ 'true' if demo_neu else 'false' }};
+const DEMO_CSRF = '{{ csrf_token() }}';
+const startState = {
+    endetAm: DEMO_ENDE,
+    members: [],
+    tasks: [],
+    vouchers: [],
+    history: [],
+    tutorialProgress: {member: false, task: false, complete: false},
+    tutorialDone: false,
+    tutorialBonus: false
+};
+if (DEMO_NEU) localStorage.removeItem(DEMO_KEY);
+let state;
+try { state = JSON.parse(localStorage.getItem(DEMO_KEY)) || startState; } catch (_) { state = startState; }
+if (!state.endetAm || state.endetAm !== DEMO_ENDE || Date.now() >= state.endetAm) state = startState;
+state.tutorialProgress = state.tutorialProgress || {member: false, task: false, complete: false};
+state.tutorialDone = Boolean(state.tutorialDone);
+state.tutorialBonus = Boolean(state.tutorialBonus);
+
+const tutorialSteps = [
+    {title: '1. Kämpfer anlegen', text: 'Trage unter „Kämpfer und Punkte“ selbst einen Namen ein und tippe auf „Hinzufügen“.', action: 'member', target: '#memberForm'},
+    {title: '2. Neue Aufgabe anlegen', text: 'Lege unter „Aufgaben“ eine eigene Aufgabe mit einer Punktzahl an.', action: 'task', target: '#taskForm'},
+    {title: '3. Aufgabe erledigen und abhaken', text: 'Wähle einen Kämpfer aus und hake deine neue Aufgabe ab. Danach gibt es einmalig 5 Tutorial-Bonuspunkte.', action: 'complete', target: '#tasks'}
+];
+
+function save() { localStorage.setItem(DEMO_KEY, JSON.stringify(state)); }
+function esc(value) { const node = document.createElement('span'); node.textContent = value; return node.innerHTML; }
+function nextId(items) { return items.reduce((max, item) => Math.max(max, item.id), 0) + 1; }
+function renderTutorial() {
+    document.querySelectorAll('.tutorial-focus').forEach(element => element.classList.remove('tutorial-focus'));
+    const tutorial = document.getElementById('tutorial');
+    if (state.tutorialDone) { tutorial.hidden = true; return; }
+    const step = tutorialSteps.find(item => !state.tutorialProgress[item.action]);
+    if (!step) { finishTutorial(); return; }
+    tutorial.hidden = false;
+    const erledigt = Object.values(state.tutorialProgress).filter(Boolean).length;
+    document.getElementById('tutorialProgress').textContent = `Tutorial ${erledigt + 1} von ${tutorialSteps.length}`;
+    document.getElementById('tutorialTitle').textContent = step.title;
+    document.getElementById('tutorialText').textContent = step.text;
+    if (step.target) document.querySelector(step.target)?.classList.add('tutorial-focus');
+}
+function tutorialAction(action, member) {
+    const step = tutorialSteps.find(item => !state.tutorialProgress[item.action]);
+    if (!step || step.action !== action) return;
+    state.tutorialProgress[action] = true;
+    const serverData = new FormData();
+    serverData.append('_csrf_token', DEMO_CSRF);
+    serverData.append('aktion', action);
+    fetch('{{ url_for("demo_tutorial_schritt") }}', {method: 'POST', body: serverData, keepalive: true}).catch(() => {});
+    if (Object.values(state.tutorialProgress).every(Boolean)) finishTutorial(member); else { save(); render(); }
+}
+function finishTutorial(member) {
+    const bonusMember = member || state.members[0];
+    if (!state.tutorialBonus && bonusMember) {
+        bonusMember.points += 5;
+        state.history.push({member: bonusMember.name, task: 'Tutorial vollständig abgeschlossen', points: 5});
+        state.tutorialBonus = true;
+    }
+    state.tutorialDone = true;
+    render();
+}
+function render() {
+    document.getElementById('members').innerHTML = state.members.map(m => `<div class="score"><strong>${esc(m.name)}</strong><span>${m.points} Punkte</span></div>`).join('');
+    const memberSelect = document.getElementById('activeMember');
+    const selected = memberSelect.value;
+    memberSelect.innerHTML = state.members.map(m => `<option value="${m.id}">${esc(m.name)}</option>`).join('');
+    if (selected) memberSelect.value = selected;
+    document.getElementById('tasks').innerHTML = state.tasks.length ? state.tasks.map(t => `<label class="demo-task"><input type="checkbox" data-task="${t.id}" aria-label="${esc(t.name)} abhaken"><span><strong>${esc(t.name)}</strong><small>+${t.points} Punkte</small></span></label>`).join('') : '<p>Noch keine Aufgaben angelegt.</p>';
+    document.getElementById('vouchers').innerHTML = state.vouchers.map(v => `<div class="voucher"><strong>${esc(v.name)}</strong><span>${v.points} Punkte</span></div>`).join('');
+    const rewards = [['member', 'Kämpfer anlegen'], ['task', 'Neue Aufgabe anlegen'], ['complete', 'Aufgabe erledigen und abhaken']];
+    const hilfen = {member: 'Hier legst du deinen ersten Kämpfer an.', task: 'Hier erstellst du eine Aufgabe und bestimmst die Punkte.', complete: 'Hier wählst du einen Kämpfer und hakst die Aufgabe ab.'};
+    document.getElementById('rewards').innerHTML = rewards.map(([key, name]) => `<div class="reward ${state.tutorialProgress[key] ? 'unlocked' : ''}"><span>${state.tutorialProgress[key] ? '✅' : '🔒'}</span><strong>${name}</strong><small>${hilfen[key]}</small><button class="tutorial-help" type="button" data-help="${key}" aria-label="Hilfe zu ${name}">?</button></div>`).join('') + `<div class="reward ${state.tutorialBonus ? 'unlocked bonus' : ''}"><span>${state.tutorialBonus ? '🏆' : '🔒'}</span><strong>Tutorial vollständig ausgeführt</strong><small>+5 Bonuspunkte</small></div>`;
+    const medals = ['🥇', '🥈', '🥉'];
+    document.getElementById('leaderboard').innerHTML = [...state.members].sort((a, b) => b.points - a.points || a.name.localeCompare(b.name, 'de')).map((member, index) => `<div class="leaderboard-row"><span class="medal">${medals[index] || `${index + 1}.`}</span><strong>${esc(member.name)}</strong><span>${member.points} Punkte</span></div>`).join('');
+    document.getElementById('history').innerHTML = state.history.length ? state.history.slice().reverse().map(h => `<p><strong>${esc(h.member)}</strong>: ${esc(h.task)} (+${h.points})</p>`).join('') : '<p>Noch keine Aufgabe erledigt.</p>';
+    save();
+    renderTutorial();
+}
+document.getElementById('memberForm').addEventListener('submit', event => { event.preventDefault(); const input = document.getElementById('memberName'); state.members.push({id: nextId(state.members), name: input.value.trim(), points: 0}); input.value = ''; render(); tutorialAction('member'); });
+document.getElementById('taskForm').addEventListener('submit', event => { event.preventDefault(); const name = document.getElementById('taskName'); const points = document.getElementById('taskPoints'); state.tasks.push({id: nextId(state.tasks), name: name.value.trim(), points: Number(points.value)}); name.value = ''; render(); tutorialAction('task'); });
+document.getElementById('voucherForm').addEventListener('submit', event => { event.preventDefault(); const name = document.getElementById('voucherName'); const points = document.getElementById('voucherPoints'); state.vouchers.push({id: nextId(state.vouchers), name: name.value.trim(), points: Number(points.value)}); name.value = ''; render(); });
+document.getElementById('tasks').addEventListener('change', event => { const checkbox = event.target.closest('[data-task]'); if (!checkbox || !checkbox.checked) return; const task = state.tasks.find(item => item.id === Number(checkbox.dataset.task)); const member = state.members.find(item => item.id === Number(document.getElementById('activeMember').value)); if (!task || !member) { checkbox.checked = false; return; } member.points += task.points; state.history.push({member: member.name, task: `Aufgabe erledigt: ${task.name}`, points: task.points}); tutorialAction('complete', member); if (!state.tutorialDone) render(); });
+document.getElementById('rewards').addEventListener('click', event => { const help = event.target.closest('[data-help]'); if (!help) return; const targets = {member: '#memberForm', task: '#taskForm', complete: '#tasks'}; const target = document.querySelector(targets[help.dataset.help]); document.querySelectorAll('.tutorial-focus').forEach(element => element.classList.remove('tutorial-focus')); target?.classList.add('tutorial-focus'); target?.scrollIntoView({behavior: 'smooth', block: 'center'}); target?.querySelector('input, select')?.focus(); });
+document.getElementById('tutorialSkip').addEventListener('click', () => { state.tutorialDone = true; render(); });
+document.getElementById('restartTutorial').addEventListener('click', () => { state.tutorialProgress = {member: false, task: false, complete: false}; state.tutorialDone = false; render(); document.getElementById('tutorial').scrollIntoView({behavior: 'smooth', block: 'center'}); });
+document.getElementById('resetDemo').addEventListener('click', () => { state = JSON.parse(JSON.stringify(startState)); render(); });
+document.getElementById('endDemoForm').addEventListener('submit', () => localStorage.removeItem(DEMO_KEY));
+function timer() { const rest = Math.max(0, DEMO_ENDE - Date.now()); const hours = String(Math.floor(rest / 3600000)).padStart(2, '0'); const minutes = String(Math.floor(rest % 3600000 / 60000)).padStart(2, '0'); const seconds = String(Math.floor(rest % 60000 / 1000)).padStart(2, '0'); document.getElementById('demoTimer').textContent = `${hours}:${minutes}:${seconds}`; if (!rest) { localStorage.removeItem(DEMO_KEY); document.getElementById('endDemoForm').submit(); } }
+render(); timer(); window.setInterval(timer, 1000);
+</script>
+</body>
+</html>

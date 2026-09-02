@@ -1,0 +1,25 @@
+* { box-sizing: border-box; }
+body { margin: 0; padding: 20px; background: #f4f4f9; color: #1a202c; font-family: Arial, sans-serif; }
+.demo-header, main { width: min(800px, 100%); margin: 0 auto; }
+.demo-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 16px; }
+.demo-header h1 { margin: 4px 0; }.demo-label { color: #6b46c1; font-size: 13px; font-weight: bold; text-transform: uppercase; }
+.demo-timer { padding: 12px; border-radius: 8px; background: #fff; box-shadow: 0 2px 7px rgba(0,0,0,.08); }
+.demo-notice { display: flex; flex-direction: column; gap: 5px; margin-bottom: 16px; padding: 15px; border: 2px solid #805ad5; border-radius: 9px; background: #faf5ff; color: #44337a; }
+.tutorial { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 16px; padding: 18px; border: 2px solid #3182ce; border-radius: 10px; background: #ebf8ff; box-shadow: 0 2px 8px rgba(49,130,206,.14); }
+.tutorial[hidden] { display: none; }.tutorial h2 { margin: 3px 0 7px; }.tutorial p { margin: 0; line-height: 1.45; }.tutorial-progress { color: #2b6cb0; font-size: 13px; font-weight: bold; text-transform: uppercase; }
+.tutorial-buttons { display: flex; flex: 0 0 auto; gap: 8px; }.tutorial-buttons .quiet { background: transparent; color: #2b6cb0; border: 1px solid #90cdf4; }.tutorial-buttons button:disabled { cursor: default; opacity: .45; }
+.tutorial-focus { outline: 4px solid #f6ad55; outline-offset: 4px; border-radius: 7px; }
+.demo-grid { display: grid; grid-template-columns: 1fr; gap: 15px; }
+.card { padding: 15px; border-radius: 8px; background: #fff; box-shadow: 0 2px 5px rgba(0,0,0,.1); }.card h2 { margin-top: 0; }
+.inline-form { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; margin-bottom: 14px; }
+input, select, button { min-height: 44px; padding: 9px 11px; border: 1px solid #cbd5e0; border-radius: 6px; font: inherit; }
+button { border: 0; background: #3182ce; color: #fff; font-weight: bold; cursor: pointer; }
+label { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+.score, .voucher { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid #edf2f7; }
+.item-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }.demo-task { display: grid; grid-template-columns: 24px 1fr; align-items: center; gap: 10px; min-height: 70px; margin: 0; padding: 12px 8px; border: 1px solid #9ae6b4; border-radius: 7px; background: #f0fff4; color: #22543d; text-align: center; }.demo-task input { width: 24px; min-height: 24px; margin: 0; accent-color: #38a169; }.demo-task span { display: flex; flex-direction: column; gap: 5px; }
+.rewards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }.reward { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 44px 12px 12px; border-radius: 8px; background: #edf2f7; color: #718096; text-align: center; }.reward.unlocked { background: #f0fff4; color: #276749; }.reward.bonus { background: #fefcbf; color: #744210; }.reward > span { font-size: 26px; }
+.card-help { margin-top: -8px; color: #718096; }.leaderboard { display: grid; gap: 8px; }.leaderboard-row { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 8px; background: #f7fafc; }.leaderboard-row:nth-child(1) { background: #fffbea; }.medal { font-size: 25px; text-align: center; }
+.history-card { margin-top: 16px; }.history-card p { margin: 7px 0; }
+.demo-actions { display: flex; justify-content: center; gap: 12px; margin: 18px 0; }.demo-actions form { margin: 0; }.secondary { background: #4a5568; }.danger { background: #c53030; }
+.demo-register-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 9px 13px; border-radius: 6px; background: #38a169; color: #fff; font-weight: bold; text-align: center; text-decoration: none; }
+@media (max-width: 700px) { body { padding: 12px; }.demo-header, .tutorial { align-items: stretch; flex-direction: column; }.tutorial-buttons { flex-direction: column; }.inline-form, .item-list { grid-template-columns: 1fr; }.rewards { grid-template-columns: 1fr; }.demo-actions { flex-direction: column; }.demo-actions form, .demo-actions button { width: 100%; } }

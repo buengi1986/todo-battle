@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Neuen Nutzernamen wählen – ToDo-Battle</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/public.css') }}?v=20260831-v9">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/mobile.css', v='20260831-v4') }}">
+</head>
+<body>
+<header class="public-header"><span class="public-brand">🚀 ToDo-Battle</span><a class="header-link" href="{{ url_for('logout') }}">Ausloggen</a></header>
+<main class="public-layout error-page-layout">
+    <section class="card auth-card error-page-card username-migration-card">
+        <h1>Deine E-Mail-Adresse wird entfernt</h1>
+        <p>ToDo-Battle stellt auf Nutzernamen um. Wähle jetzt einen Namen für deine künftige Anmeldung.</p>
+        <p class="privacy-note">Nach dem Speichern wird deine bisherige E-Mail-Adresse endgültig aus deinem Konto gelöscht. Sie kann danach nicht mehr zum Einloggen verwendet werden.</p>
+        {% if error %}<div class="error-box">{{ error }}</div>{% endif %}
+        <form method="post" action="{{ url_for('nutzername_waehlen') }}">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <label for="newUsername">Neuer Nutzername</label>
+            <input id="newUsername" name="username" minlength="3" maxlength="30" pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,29}" autocomplete="username" placeholder="Zum Beispiel stefan86" required autofocus>
+            <p class="password-help">3–30 Zeichen: Buchstaben, Zahlen, Punkt, Unterstrich oder Bindestrich.</p>
+            <button class="btn" type="submit">Nutzername speichern und E-Mail löschen</button>
+        </form>
+    </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Historie &amp; Verlauf – ToDo-Battle</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/historie.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/mobile.css', v='20260831-v4') }}">
+</head>
+<body>
+<header class="page-header">
+    <a class="back-button" href="{{ url_for('home') }}">← Zurück zu ToDo-Battle</a>
+    <h1>Historie &amp; Verlauf</h1>
+    <p>Hier kannst du Einträge prüfen, bearbeiten oder eine versehentlich erledigte Aufgabe rückgängig machen.</p>
+</header>
+
+<main>
+    <section class="card">
+        <form id="historyFilterForm" action="{{ url_for('historie_seite') }}" method="get">
+            <input type="hidden" id="historyPage" name="verlauf_seite" value="{{ verlauf_seite }}">
+            <div class="filter-grid">
+                <div>
+                    <label for="historyCalendar">Datum</label>
+                    <div class="date-buttons">
+                        <button type="button" class="button secondary" onclick="verlaufTagWechseln(-1)" aria-label="Vorheriger Tag">←</button>
+                        <input type="date" id="historyCalendar" name="verlauf_datum" value="{{ verlauf_datum }}" onchange="filterAbsenden()">
+                        <button type="button" class="button secondary" onclick="verlaufTagWechseln(1)" aria-label="Nächster Tag">→</button>
+                        <button type="button" class="button secondary" onclick="heuteSetzen()">Heute</button>
+                    </div>
+                </div>
+                <div>
+                    <label for="historyMember">Wer</label>
+                    <select id="historyMember" name="verlauf_wer" onchange="filterAbsenden()">
+                        <option value="">Alle</option>
+                        {% for mitglied in mitglieder %}
+                        <option value="{{ mitglied.name }}" {% if verlauf_wer == mitglied.name %}selected{% endif %}>{{ mitglied.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="filter-actions">
+                <button type="button" class="button secondary" onclick="alleAnzeigen()">Alle Tage anzeigen</button>
+                <button type="button" id="editModeButton" class="button" onclick="bearbeitungUmschalten()">Einträge bearbeiten</button>
+            </div>
+        </form>
+        <p id="statusMessage" class="status-message" role="status"></p>
+    </section>
+
+    <section class="card history-card">
+        <div class="table-scroll">
+            <table>
+                <thead>
+                    <tr><th>Datum/Zeit</th><th>Wer</th><th>Aktion</th><th>Punkte</th><th>Aktion</th></tr>
+                </thead>
+                <tbody>
+                    {% for eintrag in historie %}
+                    <tr>
+                        <td data-label="Datum/Zeit">{{ eintrag.datum }}</td>
+                        <td data-label="Wer">{{ eintrag.mitglied_name }}</td>
+                        <td data-label="Aktion">{% if eintrag.aktion.startswith('Aufgabe erledigt:') %}<strong class="completed-label">Aufgabe erledigt:</strong>{{ eintrag.aktion[17:] }}{% else %}{{ eintrag.aktion }}{% endif %}</td>
+                        <td data-label="Punkte" class="{% if eintrag.punkte_effekt >= 0 %}points-positive{% else %}points-negative{% endif %}">{{ eintrag.punkte_effekt | pkt }}</td>
+                        <td data-label="Aktion">
+                            {% if eintrag.aktion.startswith('Aufgabe erledigt:') %}
+                            <form class="undo-form" onsubmit="historieSpeichern(event, 'loeschen')">
+                                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="historie_id" value="{{ eintrag.id }}">
+                                <button type="submit" class="button undo-button">Rückgängig</button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    <tr class="edit-row">
+                        <td colspan="5">
+                            <form class="edit-form" onsubmit="historieSpeichern(event, event.submitter.value)">
+                                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="historie_id" value="{{ eintrag.id }}">
+                                <input type="datetime-local" name="historie_zeitpunkt" value="{{ eintrag.datum_eingabe }}" aria-label="Datum und Uhrzeit" required>
+                                <select name="mitglied_name" aria-label="Wer" required>
+                                    {% for mitglied in mitglieder %}<option value="{{ mitglied.name }}" {% if mitglied.name == eintrag.mitglied_name %}selected{% endif %}>{{ mitglied.name }}</option>{% endfor %}
+                                </select>
+                                <input type="text" name="historie_aktion" value="{{ eintrag.aktion }}" aria-label="Aktion" required>
+                                <input type="text" inputmode="decimal" name="punkte_effekt" value="{{ eintrag.punkte_effekt | pkt }}" aria-label="Punkte" required>
+                                <button type="submit" value="speichern" class="button save-button">Speichern</button>
+                                <button type="submit" value="loeschen" class="button delete-button">Löschen</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="5" class="empty-message">Für diese Auswahl gibt es keine Einträge.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <nav class="pagination" aria-label="Historienseiten">
+            {% if verlauf_seite > 1 %}<a class="button secondary" href="{{ url_for('historie_seite', verlauf_datum=verlauf_datum, verlauf_wer=verlauf_wer, verlauf_seite=verlauf_seite-1) }}">← Zurück</a>{% endif %}
+            <span>Seite {{ verlauf_seite }} von {{ verlauf_seiten }} · {{ verlauf_gesamt }} Einträge</span>
+            {% if verlauf_seite < verlauf_seiten %}<a class="button secondary" href="{{ url_for('historie_seite', verlauf_datum=verlauf_datum, verlauf_wer=verlauf_wer, verlauf_seite=verlauf_seite+1) }}">Weiter →</a>{% endif %}
+        </nav>
+    </section>
+
+    <section class="card">
+        <h2>Offene Gutscheine</h2>
+        {% for eintrag in offene_gutscheine %}
+        <form class="voucher-row" onsubmit="gutscheinAbhaken(event)">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="historie_id" value="{{ eintrag.id }}">
+            <span><strong>{{ eintrag.datum }}</strong> – {{ eintrag.mitglied_name }}: {{ eintrag.aktion }}</span>
+            <button type="submit" class="button save-button">Erledigt</button>
+        </form>
+        {% else %}<p>Aktuell gibt es keine offenen Gutscheine.</p>{% endfor %}
+    </section>
+</main>
+
+<footer>ToDo-Battle v0.4 · Aktualisiert am: 31.08.2026 · <span data-session-timer data-status-url="{{ url_for('sitzung_status') }}">Abmeldung bei Inaktivität in 24:00</span></footer>
+
+<script>
+let bearbeitungAktiv = false;
+
+function filterAbsenden() {
+    document.getElementById('historyPage').value = '1';
+    document.getElementById('historyFilterForm').submit();
+}
+
+function lokalesDatum() {
+    const jetzt = new Date();
+    return jetzt.getFullYear() + '-' + String(jetzt.getMonth() + 1).padStart(2, '0') + '-' + String(jetzt.getDate()).padStart(2, '0');
+}
+
+function heuteSetzen() {
+    document.getElementById('historyCalendar').value = lokalesDatum();
+    filterAbsenden();
+}
+
+function verlaufTagWechseln(richtung) {
+    const feld = document.getElementById('historyCalendar');
+    const datum = new Date((feld.value || lokalesDatum()) + 'T12:00:00');
+    datum.setDate(datum.getDate() + richtung);
+    feld.value = datum.getFullYear() + '-' + String(datum.getMonth() + 1).padStart(2, '0') + '-' + String(datum.getDate()).padStart(2, '0');
+    filterAbsenden();
+}
+
+function alleAnzeigen() {
+    document.getElementById('historyCalendar').value = '';
+    document.getElementById('historyMember').value = '';
+    filterAbsenden();
+}
+
+function bearbeitungUmschalten() {
+    bearbeitungAktiv = !bearbeitungAktiv;
+    document.body.classList.toggle('editing-history', bearbeitungAktiv);
+    document.getElementById('editModeButton').textContent = bearbeitungAktiv ? 'Bearbeitung schließen' : 'Einträge bearbeiten';
+}
+
+async function historieSpeichern(event, aktion) {
+    event.preventDefault();
+    if (aktion === 'loeschen' && !confirm('Diesen Eintrag wirklich rückgängig machen oder löschen? Der Punktestand wird automatisch angepasst.')) return;
+    const daten = new FormData(event.target);
+    daten.append('bearbeitung', aktion);
+    const antwort = await fetch('/edit_historie', { method: 'POST', body: daten });
+    const ergebnis = await antwort.json();
+    if (ergebnis.success) {
+        sessionStorage.setItem('historyPageMessage', aktion === 'loeschen' ? 'Eintrag wurde rückgängig gemacht.' : 'Eintrag wurde gespeichert.');
+        window.location.reload();
+    } else {
+        statusAnzeigen(ergebnis.error || 'Die Änderung konnte nicht gespeichert werden.', true);
+    }
+}
+
+async function gutscheinAbhaken(event) {
+    event.preventDefault();
+    const antwort = await fetch('/abhaken_gutschein', { method: 'POST', body: new FormData(event.target) });
+    const ergebnis = await antwort.json();
+    if (ergebnis.success) window.location.reload();
+    else statusAnzeigen(ergebnis.error || 'Der Gutschein konnte nicht geändert werden.', true);
+}
+
+function statusAnzeigen(text, fehler) {
+    const feld = document.getElementById('statusMessage');
+    feld.textContent = text;
+    feld.classList.toggle('is-error', Boolean(fehler));
+    feld.style.display = 'block';
+}
+
+const meldung = sessionStorage.getItem('historyPageMessage');
+if (meldung) {
+    sessionStorage.removeItem('historyPageMessage');
+    statusAnzeigen(meldung, false);
+}
+</script>
+<script>
+(function wartungBeobachten() {
+    window.setTimeout(function statusPruefen() {
+        fetch('{{ url_for("wartung_status") }}', {cache: 'no-store', credentials: 'same-origin'})
+            .then(function (antwort) { return antwort.ok ? antwort.json() : Promise.reject(); })
+            .then(function (daten) {
+                if (daten.zugriff_gesperrt) {
+                    window.location.replace('{{ url_for("wartung") }}');
+                    return;
+                }
+                window.setTimeout(statusPruefen, 5000);
+            })
+            .catch(function () { window.setTimeout(statusPruefen, 5000); });
+    }, 5000);
+}());
+</script>
+<script src="{{ url_for('static', filename='session-timer.js', v='20260831-v6') }}"></script>
+</body>
+</html>

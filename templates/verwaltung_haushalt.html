@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow"><title>Haushalt #{{ haushalt.id }} verwalten</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/mobile.css', v='20260831-v4') }}">
+</head>
+<body>
+<header class="admin-header"><div><span class="eyebrow">Geschützte Datenpflege</span><h1>Haushalt #{{ haushalt.id }}</h1><p>Einladungscode: {{ haushalt.einladungscode }}</p><p data-session-timer data-status-url="{{ url_for('sitzung_status') }}">Abmeldung bei Inaktivität in 24:00</p></div><a class="button secondary" href="{{ url_for('verwaltung') }}">Zur Übersicht</a></header>
+
+{% for tabelle, zeilen in [('mitglieder', daten.mitglieder), ('aufgaben', daten.aufgaben), ('gutscheine', daten.gutscheine)] %}
+<section class="card">
+    <h2>{{ tabelle|capitalize }}</h2>
+    {% for zeile in zeilen %}
+    <form class="record-form" method="post" action="{{ url_for('verwaltung_datensatz') }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="tabelle" value="{{ tabelle }}"><input type="hidden" name="datensatz_id" value="{{ zeile.id }}">
+        <strong>#{{ zeile.id }}</strong>
+        {% if tabelle == 'mitglieder' %}
+            <label>Name<input name="name" value="{{ zeile.name }}" required></label><label>Punkte<input name="punkte" type="number" step="0.01" value="{{ zeile.punkte }}" required></label>
+        {% elif tabelle == 'aufgaben' %}
+            <label>Name<input name="name" value="{{ zeile.name }}" required></label><label>Punkte<input name="punkte" type="number" step="0.01" value="{{ zeile.punkte }}" required></label>
+        {% else %}
+            <label>Name<input name="name" value="{{ zeile.name }}" required></label><label>Kosten<input name="kosten" type="number" step="0.01" value="{{ zeile.kosten }}" required></label><label>Erstellt von<input name="erstellt_von" value="{{ zeile.erstellt_von }}" required></label><label>Zielperson<input name="ziel_person" value="{{ zeile.ziel_person }}" required></label>
+        {% endif %}
+        <button class="button" type="submit">Speichern</button>
+    </form>
+    {% else %}<p>Keine Datensätze vorhanden.</p>{% endfor %}
+</section>
+{% endfor %}
+
+<section class="card"><h2>Historie (nur lesbar)</h2><p>Historieneinträge werden hier zum Schutz der Punktestände nicht direkt geändert. Die normale Verlaufsbearbeitung hält die Punkte korrekt.</p><div class="table-wrap"><table><thead><tr><th>Zeitpunkt</th><th>Person</th><th>Aktion</th><th>Punkte</th><th>Status</th></tr></thead><tbody>{% for zeile in daten.historie %}<tr><td>{{ zeile.datum }}</td><td>{{ zeile.mitglied_name }}</td><td>{{ zeile.aktion }}</td><td>{{ zeile.punkte_effekt }}</td><td>{{ zeile.status }}</td></tr>{% else %}<tr><td colspan="5">Keine Historie vorhanden.</td></tr>{% endfor %}</tbody></table></div></section>
+<script src="{{ url_for('static', filename='session-timer.js', v='20260831-v6') }}"></script></body></html>

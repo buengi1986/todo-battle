@@ -3,7 +3,17 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ToDo-Battle - Registrierung</title>
+<title>ToDo-Battle kostenlos registrieren – Haushalt erstellen oder beitreten</title>
+<meta name="description" content="Registriere dich kostenlos bei ToDo-Battle. Erstelle einen privaten Haushalt oder tritt per Einladungscode bei, verteilt Aufgaben und sammelt gemeinsam Punkte.">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://buengi1986.pythonanywhere.com/register">
+<meta property="og:title" content="Bei ToDo-Battle mitmachen">
+<meta property="og:description" content="Haushalt erstellen oder beitreten und Haushaltsaufgaben spielerisch gemeinsam erledigen.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="de_DE">
+<meta property="og:site_name" content="ToDo-Battle">
+<meta property="og:url" content="https://buengi1986.pythonanywhere.com/register">
+<meta name="twitter:card" content="summary">
 <style>
     body { font-family: Arial, sans-serif; background: #f4f4f9; padding: 15px; max-width: 420px; margin: 40px auto; box-sizing: border-box; }
     .card { background: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); text-align: center; }
@@ -20,35 +30,114 @@
     .tab-btn.active { background: #2b6cb0; color: white; border-color: #2b6cb0; }
     .invite-box { display: none; }
 </style>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/public.css') }}?v=20260831-v8">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/mobile.css', v='20260831-v4') }}">
 </head>
 <body>
-<div class="card">
-    <h1>Haushalt beitreten oder erstellen</h1>
-    {% if error %}<div class="error-box">{{ error }}</div>{% endif %}
+<header class="public-header">
+    <a href="/" class="public-brand">🚀 ToDo-Battle</a>
+    <a href="/login" class="header-link">Zum Login</a>
+</header>
 
-    <div class="tab-row">
-        <button type="button" class="tab-btn active" id="tab-neu" onclick="setModus('neu')">Neuer Haushalt</button>
-        <button type="button" class="tab-btn" id="tab-beitreten" onclick="setModus('beitreten')">Haushalt beitreten</button>
+{% if wartung_aktiv %}
+<div class="public-maintenance-notice" role="status">Aktuell finden Wartungsarbeiten statt. Eine Registrierung ist vorübergehend nicht möglich.</div>
+{% endif %}
+
+<main class="public-layout">
+<section class="public-intro">
+    <p class="eyebrow">In wenigen Minuten startklar</p>
+    <h1>Erstellt euer eigenes ToDo-Battle</h1>
+    <p class="intro-text">ToDo-Battle hilft Familien, Paaren und WGs dabei, Haushaltsaufgaben klar zu verteilen und mit mehr Spaß zu erledigen. Für jede erledigte Aufgabe gibt es Punkte – und ihr entscheidet selbst, welche Belohnungen dafür warten.</p>
+
+    <div class="choice-grid">
+        <article class="choice-card">
+            <span aria-hidden="true">🏠</span>
+            <h2>Neuen Haushalt erstellen</h2>
+            <p>Lass das Feld für den Einladungscode frei. Nach der Registrierung trägst du eure Personen und Aufgaben ein.</p>
+        </article>
+        <article class="choice-card">
+            <span aria-hidden="true">🤝</span>
+            <h2>Bestehendem Haushalt beitreten</h2>
+            <p>Gib den sechsstelligen Einladungscode ein, den du von einem Haushaltsmitglied erhalten hast.</p>
+        </article>
     </div>
 
-    <p id="modus-erklaerung">Du erstellst einen neuen, privaten Haushalt mit eigener Kämpfer-Liste.</p>
+    <section class="how-it-works">
+        <h2>Was euch erwartet</h2>
+        <ul>
+            <li>Gemeinsame Aufgabenliste und übersichtlicher Punktestand</li>
+            <li>Eigene Gutscheine und Belohnungen</li>
+            <li>Verlauf für erledigte Aufgaben</li>
+            <li>Privater Bereich nur für euren Haushalt</li>
+        </ul>
+    </section>
+</section>
+
+<section class="card auth-card" aria-labelledby="register-heading">
+    <h2 id="register-heading">Kostenlos registrieren</h2>
+    {% if error %}<div class="error-box">{{ error }}</div>{% endif %}
+
+    <p class="auth-intro">Mit Einladungscode trittst du einem Haushalt bei. Ohne Code wird dein eigener privater Haushalt erstellt.</p>
 
     <form action="/register" method="POST">
-        <input type="hidden" name="modus" id="modus-feld" value="neu">
-        <input type="email" name="email" placeholder="E-Mail-Adresse" required autofocus>
-        <input type="password" name="passwort" placeholder="Passwort (mind. 4 Zeichen)" required>
-        <input type="password" name="passwort_wiederholen" placeholder="Passwort wiederholen" required>
-
-        <div class="invite-box" id="invite-box">
-            <input type="text" name="einladungscode" placeholder="Einladungscode (z.B. 7K2P9Q)" maxlength="6" style="text-transform: uppercase;">
-        </div>
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <label for="registerUsername">Nutzername</label>
+        <input type="text" id="registerUsername" name="username" placeholder="Zum Beispiel stefan86" minlength="3" maxlength="30" pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,29}" autocomplete="username" required autofocus>
+        <p class="password-help">Es wird keine E-Mail-Adresse benötigt oder gespeichert.</p>
+        <label for="registerPassword">Passwort</label>
+        <input type="password" id="registerPassword" name="passwort" placeholder="Mindestens 8 Zeichen" minlength="8" autocomplete="new-password" required>
+        <p class="password-help">Das Passwort braucht Großbuchstaben, Kleinbuchstaben und mindestens eine Zahl.</p>
+        <label for="registerPasswordRepeat">Passwort wiederholen</label>
+        <input type="password" id="registerPasswordRepeat" name="passwort_wiederholen" placeholder="Passwort noch einmal eingeben" minlength="8" autocomplete="new-password" required>
+        <label for="registerInvite">Einladungscode <span class="optional-label">(optional)</span></label>
+        <input type="text" id="registerInvite" name="einladungscode" placeholder="Zum Beispiel 7K2P9Q" maxlength="6" class="uppercase-input">
 
         <button type="submit" class="btn">Los geht's</button>
     </form>
-    <div class="switch-link">Schon registriert? <a href="/login">Zum Login</a></div>
-</div>
+    <div class="switch-link">Schon registriert? <a href="/login">Jetzt einloggen</a></div>
+</section>
+</main>
+
+<footer class="public-footer">
+    <div class="public-footer-version">
+        <span>ToDo-Battle v0.4</span>
+        <span>Aktualisiert am: 31.08.2026</span>
+    </div>
+</footer>
 
 <script>
+    function passwortSchalterEinrichten() {
+        document.querySelectorAll('input[type="password"]').forEach(function (eingabe) {
+            if (eingabe.parentElement.classList.contains('password-input-row')) return;
+            const zeile = document.createElement('div');
+            zeile.className = 'password-input-row';
+            eingabe.parentNode.insertBefore(zeile, eingabe);
+            zeile.appendChild(eingabe);
+            const schalter = document.createElement('button');
+            schalter.type = 'button';
+            schalter.className = 'password-toggle-button';
+            schalter.innerHTML = '<svg class="password-eye password-eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"></path><circle cx="12" cy="12" r="3"></circle><line x1="3" y1="3" x2="21" y2="21"></line></svg><svg class="password-eye password-eye-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
+            schalter.setAttribute('aria-label', 'Passwort anzeigen');
+            schalter.addEventListener('pointerdown', function (event) {
+                event.preventDefault();
+            });
+            schalter.addEventListener('click', function (event) {
+                event.preventDefault();
+                const scrollX = window.scrollX;
+                const scrollY = window.scrollY;
+                const wirdSichtbar = eingabe.type === 'password';
+                eingabe.type = wirdSichtbar ? 'text' : 'password';
+                schalter.classList.toggle('is-visible', wirdSichtbar);
+                schalter.setAttribute('aria-label', wirdSichtbar ? 'Passwort ausblenden' : 'Passwort anzeigen');
+                eingabe.focus({preventScroll: true});
+                window.scrollTo(scrollX, scrollY);
+            });
+            zeile.appendChild(schalter);
+        });
+    }
+
+    passwortSchalterEinrichten();
+
     function setModus(modus) {
         document.getElementById('modus-feld').value = modus;
         document.getElementById('tab-neu').classList.toggle('active', modus === 'neu');
@@ -58,6 +147,23 @@
             ? 'Frag ein Haushaltsmitglied nach dem Einladungscode (zu finden unten auf der Einrichtungsseite).'
             : 'Du erstellst einen neuen, privaten Haushalt mit eigener Kämpfer-Liste.';
     }
+</script>
+<script>
+(function wartungBeobachten() {
+    const anfangsstatus = {{ 'true' if wartung_aktiv else 'false' }};
+    window.setTimeout(function statusPruefen() {
+        fetch('{{ url_for("wartung_status") }}', {cache: 'no-store', credentials: 'same-origin'})
+            .then(function (antwort) { return antwort.ok ? antwort.json() : Promise.reject(); })
+            .then(function (daten) {
+                if (Boolean(daten.aktiv) !== anfangsstatus) {
+                    window.location.reload();
+                    return;
+                }
+                window.setTimeout(statusPruefen, 5000);
+            })
+            .catch(function () { window.setTimeout(statusPruefen, 5000); });
+    }, 5000);
+}());
 </script>
 </body>
 </html>

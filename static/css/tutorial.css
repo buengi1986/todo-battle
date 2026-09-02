@@ -1,0 +1,16 @@
+.tutorial-panel { border-left: 5px solid #805ad5; background: #faf5ff; text-align: left; }
+.tutorial-panel summary { color: #44337a; font-size: 18px; font-weight: bold; cursor: pointer; }
+.tutorial-panel > p { color: #4a5568; font-size: 14px; }
+.tutorial-achievements { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.tutorial-achievement { position: relative; display: grid; grid-template-columns: 30px 1fr; align-items: center; gap: 7px; padding: 11px 44px 11px 11px; border-radius: 7px; background: #edf2f7; color: #718096; }
+.tutorial-achievement.unlocked { background: #f0fff4; color: #276749; }
+.tutorial-achievement.bonus { background: #fefcbf; color: #744210; }
+.tutorial-achievement span { grid-row: 1 / span 2; font-size: 22px; text-align: center; }
+.tutorial-achievement small { grid-column: 2; }
+.tutorial-help { position: absolute; top: 9px; right: 9px; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: #2b6cb0; color: #fff; font-weight: bold; text-decoration: none; cursor: pointer; }
+.tutorial-target-active { outline: 4px solid #805ad5; outline-offset: 3px; }
+.tutorial-skip-form { margin-top: 12px; text-align: right; }
+.tutorial-skip { padding: 8px 11px; background: #718096; font-size: 12px; }
+.leaderboard-entry { display: grid; grid-template-columns: 38px auto 1fr; align-items: center; gap: 6px; margin: 8px 0; font-size: 18px; }
+.leaderboard-medal { font-size: 23px; text-align: center; }
+@media (max-width: 600px) { .tutorial-achievements { grid-template-columns: 1fr; } }

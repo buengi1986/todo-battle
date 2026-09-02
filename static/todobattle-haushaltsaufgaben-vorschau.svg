@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" role="img" aria-labelledby="title desc">
+  <title id="title">ToDo-Battle App-Vorschau mit erfundenen Beispieldaten</title>
+  <desc id="desc">Spielerischer Putzplan mit den fiktiven Kämpfern Mia und Leo, Haushaltsaufgaben, Punkten und Bestenliste.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#edf7ff"/><stop offset="1" stop-color="#f0fff4"/></linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#1a365d" flood-opacity=".14"/></filter>
+  </defs>
+  <rect width="1200" height="760" rx="32" fill="url(#bg)"/>
+  <rect x="42" y="38" width="1116" height="684" rx="24" fill="#fff" filter="url(#shadow)"/>
+  <rect x="42" y="38" width="1116" height="82" rx="24" fill="#1a365d"/>
+  <rect x="42" y="94" width="1116" height="26" fill="#1a365d"/>
+  <text x="78" y="89" font-family="Arial, sans-serif" font-size="30" font-weight="700" fill="#fff">🚀 ToDo-Battle</text>
+  <text x="1120" y="86" text-anchor="end" font-family="Arial, sans-serif" font-size="17" fill="#bee3f8">Demo-Haushalt · fiktive Daten</text>
+
+  <rect x="76" y="152" width="326" height="526" rx="18" fill="#f7fafc" stroke="#bee3f8" stroke-width="2"/>
+  <text x="104" y="198" font-family="Arial, sans-serif" font-size="25" font-weight="700" fill="#1a365d">Bestenliste</text>
+  <rect x="99" y="226" width="280" height="78" rx="13" fill="#fffaf0" stroke="#f6c344" stroke-width="2"/>
+  <circle cx="137" cy="265" r="23" fill="#f6c344"/><text x="137" y="273" text-anchor="middle" font-family="Arial" font-size="23">1</text>
+  <text x="177" y="257" font-family="Arial, sans-serif" font-size="22" font-weight="700" fill="#2d3748">Mia</text>
+  <text x="177" y="283" font-family="Arial, sans-serif" font-size="17" fill="#718096">18 Punkte</text>
+  <rect x="99" y="320" width="280" height="78" rx="13" fill="#fff" stroke="#cbd5e0" stroke-width="2"/>
+  <circle cx="137" cy="359" r="23" fill="#cbd5e0"/><text x="137" y="367" text-anchor="middle" font-family="Arial" font-size="23">2</text>
+  <text x="177" y="351" font-family="Arial, sans-serif" font-size="22" font-weight="700" fill="#2d3748">Leo</text>
+  <text x="177" y="377" font-family="Arial, sans-serif" font-size="17" fill="#718096">12 Punkte</text>
+  <rect x="99" y="430" width="280" height="106" rx="13" fill="#f0fff4" stroke="#9ae6b4" stroke-width="2"/>
+  <text x="121" y="469" font-family="Arial, sans-serif" font-size="18" font-weight="700" fill="#276749">⭐ Nächste Belohnung</text>
+  <text x="121" y="504" font-family="Arial, sans-serif" font-size="18" fill="#2d3748">Filmabend aussuchen</text>
+  <rect x="121" y="518" width="226" height="8" rx="4" fill="#c6f6d5"/><rect x="121" y="518" width="163" height="8" rx="4" fill="#48bb78"/>
+  <text x="239" y="584" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" fill="#718096">Gemeinsam motiviert bleiben</text>
+
+  <text x="448" y="190" font-family="Arial, sans-serif" font-size="28" font-weight="700" fill="#1a365d">Welche Aufgabe ist geschafft?</text>
+  <text x="448" y="220" font-family="Arial, sans-serif" font-size="17" fill="#718096">Abhaken, Punkte sammeln und im Battle vorankommen.</text>
+
+  <rect x="448" y="250" width="314" height="128" rx="16" fill="#f0fff4" stroke="#68d391" stroke-width="2"/>
+  <rect x="472" y="285" width="30" height="30" rx="7" fill="#fff" stroke="#48bb78" stroke-width="3"/>
+  <text x="525" y="293" font-family="Arial, sans-serif" font-size="21" font-weight="700" fill="#2d3748">Spülmaschine</text>
+  <text x="525" y="326" font-family="Arial, sans-serif" font-size="18" fill="#276749">+5 Punkte</text>
+  <text x="525" y="351" font-family="Arial, sans-serif" font-size="15" fill="#718096">Für Mia oder Leo</text>
+
+  <rect x="786" y="250" width="314" height="128" rx="16" fill="#f0fff4" stroke="#68d391" stroke-width="2"/>
+  <rect x="810" y="285" width="30" height="30" rx="7" fill="#fff" stroke="#48bb78" stroke-width="3"/>
+  <text x="863" y="293" font-family="Arial, sans-serif" font-size="21" font-weight="700" fill="#2d3748">Wäsche aufhängen</text>
+  <text x="863" y="326" font-family="Arial, sans-serif" font-size="18" fill="#276749">+3 Punkte</text>
+  <text x="863" y="351" font-family="Arial, sans-serif" font-size="15" fill="#718096">Für Mia oder Leo</text>
+
+  <rect x="448" y="402" width="314" height="128" rx="16" fill="#f0fff4" stroke="#68d391" stroke-width="2"/>
+  <rect x="472" y="437" width="30" height="30" rx="7" fill="#fff" stroke="#48bb78" stroke-width="3"/>
+  <text x="525" y="445" font-family="Arial, sans-serif" font-size="21" font-weight="700" fill="#2d3748">Pflanzen gießen</text>
+  <text x="525" y="478" font-family="Arial, sans-serif" font-size="18" fill="#276749">+2 Punkte</text>
+  <text x="525" y="503" font-family="Arial, sans-serif" font-size="15" fill="#718096">Kleine Aufgabe, echter Fortschritt</text>
+
+  <rect x="786" y="402" width="314" height="128" rx="16" fill="#fffaf0" stroke="#f6ad55" stroke-width="2"/>
+  <text x="814" y="443" font-family="Arial, sans-serif" font-size="19" font-weight="700" fill="#9c4221">🎁 Eigener Gutschein</text>
+  <text x="814" y="477" font-family="Arial, sans-serif" font-size="20" fill="#2d3748">Frühstück ans Bett</text>
+  <text x="814" y="507" font-family="Arial, sans-serif" font-size="16" fill="#718096">ab 20 Punkten</text>
+
+  <rect x="448" y="564" width="652" height="80" rx="15" fill="#ebf8ff" stroke="#90cdf4" stroke-width="2"/>
+  <text x="476" y="597" font-family="Arial, sans-serif" font-size="17" font-weight="700" fill="#2b6cb0">✅ Zuletzt erledigt</text>
+  <text x="476" y="625" font-family="Arial, sans-serif" font-size="17" fill="#2d3748">Mia: Aufgabe erledigt: Küche aufräumen  ·  +5 Punkte</text>
+</svg>

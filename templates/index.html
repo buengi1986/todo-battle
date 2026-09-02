@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ToDo-Battle</title>
+<meta name="robots" content="noindex, nofollow">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
 <style>
     body { font-family: Arial, sans-serif; background: #f4f4f9; padding: 10px; max-width: 800px; margin: 0 auto; padding-bottom: 60px; box-sizing: border-box; }
@@ -43,6 +44,11 @@
     .card-buttons-inline { display: flex; gap: 8px; margin-bottom: 10px; }
     .filter-row { display: flex; flex-direction: column; gap: 10px; margin-bottom: 15px; }
     .chart-wrap { max-width: 260px; margin: 0 auto; }
+    .history-edit-form { display: grid; grid-template-columns: 170px 130px minmax(190px, 1fr) 85px auto; gap: 6px; align-items: center; }
+    .history-edit-form input, .history-edit-form select { margin: 0; padding: 8px; }
+    .history-edit-cell, .history-edit-header { display: none; }
+    .history-success-message { display: none; color: #276749; background: #f0fff4; border: 1px solid #9ae6b4; padding: 8px 12px; border-radius: 5px; font-weight: bold; margin: 0 0 10px; }
+    .change-note { color: #e53e3e; font-weight: bold; text-align: center; margin: 8px 0 12px; }
     @media (min-width: 600px) {
         body { padding: 20px; }
         .action-bar { flex-direction: row; }
@@ -52,11 +58,65 @@
         .filter-row { flex-direction: row; }
     }
 </style>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/index.css', v='20260901-v20') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/tutorial.css', v='20260831-v9') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/mobile.css', v='20260831-v4') }}">
 <script>
     function confirmReset() { return confirm("Wirklich ALLE Daten unwiderruflich löschen?"); }
     function openModal(id) { document.getElementById(id).style.display = "block"; }
     function closeModal(id) { document.getElementById(id).style.display = "none"; }
+    function merkeAufgabenBearbeitungsposition() {
+        const modal = document.getElementById('manageAufgabenModal');
+        const inhalt = modal?.querySelector('.modal-content');
+        sessionStorage.setItem('openManageAufgabenModal', 'true');
+        sessionStorage.setItem('manageAufgabenScrollTop', String(inhalt?.scrollTop || 0));
+        sessionStorage.setItem('manageAufgabenPageScrollY', String(window.scrollY));
+    }
+    function tutorialHilfe(ziel) {
+        document.querySelectorAll('.tutorial-target-active').forEach(function (element) { element.classList.remove('tutorial-target-active'); });
+        if (ziel === 'kaempfer') {
+            openModal('manageMitgliederModal');
+            document.querySelector('#manageMitgliederModal input[name="neuer_name"]')?.focus();
+        } else if (ziel === 'aufgabe') {
+            openModal('manageAufgabenModal');
+            document.querySelector('#manageAufgabenModal input[name="aufgaben_name"]')?.focus();
+        } else {
+            const bereich = document.querySelector('.task-action-card');
+            bereich?.classList.add('tutorial-target-active');
+            bereich?.scrollIntoView({behavior: 'smooth', block: 'start'});
+        }
+    }
     window.onclick = function(event) { if (event.target.className === "modal") { event.target.style.display = "none"; } }
+
+    function passwortSchalterEinrichten() {
+        document.querySelectorAll('input[type="password"]').forEach(function (eingabe) {
+            if (eingabe.parentElement.classList.contains('password-input-row')) return;
+            const zeile = document.createElement('div');
+            zeile.className = 'password-input-row';
+            eingabe.parentNode.insertBefore(zeile, eingabe);
+            zeile.appendChild(eingabe);
+            const schalter = document.createElement('button');
+            schalter.type = 'button';
+            schalter.className = 'password-toggle-button';
+            schalter.innerHTML = '<svg class="password-eye password-eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"></path><circle cx="12" cy="12" r="3"></circle><line x1="3" y1="3" x2="21" y2="21"></line></svg><svg class="password-eye password-eye-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
+            schalter.setAttribute('aria-label', 'Passwort anzeigen');
+            schalter.addEventListener('pointerdown', function (event) {
+                event.preventDefault();
+            });
+            schalter.addEventListener('click', function (event) {
+                event.preventDefault();
+                const scrollX = window.scrollX;
+                const scrollY = window.scrollY;
+                const wirdSichtbar = eingabe.type === 'password';
+                eingabe.type = wirdSichtbar ? 'text' : 'password';
+                schalter.classList.toggle('is-visible', wirdSichtbar);
+                schalter.setAttribute('aria-label', wirdSichtbar ? 'Passwort ausblenden' : 'Passwort anzeigen');
+                eingabe.focus({preventScroll: true});
+                window.scrollTo(scrollX, scrollY);
+            });
+            zeile.appendChild(schalter);
+        });
+    }
 
     function updateClock() {
         const jetzt = new Date();
@@ -64,42 +124,151 @@
         const datumString = jetzt.toLocaleDateString('de-DE', optionen);
         const stunden = String(jetzt.getHours()).padStart(2, '0');
         const minuten = String(jetzt.getMinutes()).padStart(2, '0');
-        document.getElementById('liveClock').innerText = datumString + " - " + stunden + ":" + minuten + " Uhr";
+        const neueAnzeige = datumString + " - " + stunden + ":" + minuten + " Uhr";
+        const uhr = document.getElementById('liveClock');
+        if (uhr.innerText !== neueAnzeige) { uhr.innerText = neueAnzeige; }
     }
 
+    let zeitAutomatischAktiv = true;
+    let zeitIntervall = null;
+    let historieBearbeitenAktiv = false;
+
     function setCurrentTimeForInput() {
+        const feld = document.getElementById('wunsch_zeitpunkt');
+        if (!feld || !zeitAutomatischAktiv) return;
+
         const jetzt = new Date();
-        jetzt.setMinutes(jetzt.getMinutes() - jetzt.getTimezoneOffset());
-        document.getElementById('wunsch_zeitpunkt').value = jetzt.toISOString().slice(0, 16);
+
+        const jahr = jetzt.getFullYear();
+        const monat = String(jetzt.getMonth() + 1).padStart(2, '0');
+        const tag = String(jetzt.getDate()).padStart(2, '0');
+        const stunde = String(jetzt.getHours()).padStart(2, '0');
+        const minute = String(jetzt.getMinutes()).padStart(2, '0');
+
+        const neuerWert = `${jahr}-${monat}-${tag}T${stunde}:${minute}`;
+        if (feld.value !== neuerWert) { feld.value = neuerWert; }
     }
 
     function heuteSetzen() {
-        document.getElementById('historyCalendar').value = new Date().toISOString().slice(0, 10);
-        filterHistorie();
+        document.getElementById('historyCalendar').value = lokalesDatum();
+        submitHistorieFilter();
+    }
+
+    function lokalesDatum() {
+        const jetzt = new Date();
+
+        return jetzt.getFullYear() + "-" +
+        String(jetzt.getMonth() + 1).padStart(2, '0') + "-" +
+        String(jetzt.getDate()).padStart(2, '0');
     }
 
     function filterHistorie() {
-        const selectedDate = document.getElementById('historyCalendar').value;
-        const selectedWer = document.getElementById('historyWerFilter').value;
         const rows = document.querySelectorAll('.history-row');
         const noEntryMsg = document.getElementById('no-history-msg');
-        let visibleCount = 0;
-        rows.forEach(function (row) {
-            const passtDatum = !selectedDate || row.getAttribute('data-date') === selectedDate;
-            const passtWer = !selectedWer || row.getAttribute('data-member') === selectedWer;
-            if (passtDatum && passtWer) {
-                row.style.display = '';
-                visibleCount++;
-            } else {
-                row.style.display = 'none';
-            }
+        if (!noEntryMsg) return;
+        noEntryMsg.style.display = rows.length === 0 ? '' : 'none';
+    }
+
+    function submitHistorieFilter() {
+        document.getElementById('historyPage').value = '1';
+        merkeScrollposition();
+        document.getElementById('historyFilterForm').submit();
+    }
+
+    function merkeScrollposition() {
+        sessionStorage.setItem('pageScrollY', String(window.scrollY));
+    }
+
+    function verlaufTagWechseln(richtung) {
+        const datumFeld = document.getElementById('historyCalendar');
+        const basis = datumFeld.value || lokalesDatum();
+        const datum = new Date(basis + 'T12:00:00');
+        datum.setDate(datum.getDate() + richtung);
+        datumFeld.value = datum.getFullYear() + '-' +
+            String(datum.getMonth() + 1).padStart(2, '0') + '-' +
+            String(datum.getDate()).padStart(2, '0');
+        submitHistorieFilter();
+    }
+
+    function alleVerlaeufeAnzeigen() {
+        document.getElementById('historyCalendar').value = '';
+        document.getElementById('historyWerFilter').value = '';
+        submitHistorieFilter();
+    }
+
+    function aufgabenSortierungAendern(sortierung) {
+        merkeScrollposition();
+        const ziel = new URL(window.location.href);
+        ziel.searchParams.set('aufgaben_sortierung', sortierung);
+        window.location.href = ziel.toString();
+    }
+
+    let aufgabeWirdGespeichert = false;
+
+    function aufgabeDirektErledigen(checkbox) {
+        if (aufgabeWirdGespeichert) return;
+        const form = document.getElementById('directTaskForm');
+        form.querySelector('input[name="aufgabe_id"]').value = checkbox.dataset.taskId;
+        aufgabeWirdGespeichert = true;
+        form.querySelectorAll('.direct-task-checkbox').forEach(function (feld) {
+            feld.disabled = true;
         });
-        noEntryMsg.style.display = visibleCount === 0 ? '' : 'none';
+        form.requestSubmit();
     }
 
     function triggerAbhaken(historieId) {
         document.getElementById('abhaken_historie_id').value = historieId;
         openModal('abhakenModal');
+    }
+
+    function handleHistorie(event) {
+        event.preventDefault();
+        const formData = new FormData(event.target);
+        formData.append('bearbeitung', event.submitter.value);
+        sessionStorage.setItem('historySuccessMessage', event.submitter.value === 'loeschen' ? 'Gelöscht' : 'Gespeichert');
+        sessionStorage.setItem('historyReturnAfterSave', 'true');
+        sessionStorage.setItem('historyCalendarValue', document.getElementById('historyCalendar').value);
+        sessionStorage.setItem('historyWerValue', document.getElementById('historyWerFilter').value);
+        sessionStorage.setItem('historyScrollY', String(window.scrollY));
+        handleFormData('/edit_historie', formData);
+    }
+
+    function toggleHistorieAnsicht() {
+        setHistorieAnsicht(!historieBearbeitenAktiv);
+    }
+
+    function setHistorieAnsicht(bearbeiten) {
+        const ansichtButton = document.getElementById('historyViewButton');
+        if (!ansichtButton) return;
+        historieBearbeitenAktiv = bearbeiten;
+        document.querySelectorAll('.history-normal-cell, .history-normal-header').forEach(function (element) {
+            element.style.display = bearbeiten ? 'none' : '';
+        });
+        document.querySelectorAll('.history-edit-cell, .history-edit-header').forEach(function (element) {
+            element.style.display = bearbeiten ? 'table-cell' : 'none';
+        });
+        ansichtButton.innerText = bearbeiten ? 'Normalansicht' : 'Bearbeiten';
+    }
+
+    async function handleFormData(url, formData) {
+        try {
+            const response = await fetch(url, { method: 'POST', body: formData });
+            const result = await response.json();
+            if (result.success) {
+                merkeScrollposition();
+                window.location.reload();
+            } else {
+                sessionStorage.removeItem('historyReturnAfterSave');
+                sessionStorage.removeItem('historySuccessMessage');
+                document.getElementById('errorMessageText').innerText = result.error || "Unbekannter Fehler.";
+                openModal('errorModal');
+            }
+        } catch (e) {
+            sessionStorage.removeItem('historyReturnAfterSave');
+            sessionStorage.removeItem('historySuccessMessage');
+            document.getElementById('errorMessageText').innerText = "Verbindung zum Server fehlgeschlagen.";
+            openModal('errorModal');
+        }
     }
 
     async function handleAsyncForm(event, url, isReset) {
@@ -110,12 +279,24 @@
             const response = await fetch(url, { method: 'POST', body: formData });
             const result = await response.json();
             if (result.success) {
-                if (isReset) { window.location.href = "/einrichtung"; } else { window.location.reload(); }
+                if (url === '/erledige_aufgabe') {
+                    sessionStorage.setItem('completedMemberId', formData.get('mitglied_id'));
+                    sessionStorage.setItem('completedTime', formData.get('wunsch_zeitpunkt'));
+                }
+                if (isReset) {
+                    sessionStorage.removeItem('pageScrollY');
+                    window.location.href = "/einrichtung";
+                } else {
+                    merkeScrollposition();
+                    window.location.reload();
+                }
             } else {
+                if (url === '/upload_backup') { closeModal('restoreModal'); }
                 document.getElementById('errorMessageText').innerText = result.error || "Unbekannter Fehler.";
                 openModal('errorModal');
             }
         } catch (e) {
+            if (url === '/upload_backup') { closeModal('restoreModal'); }
             document.getElementById('errorMessageText').innerText = "Verbindung zum Server fehlgeschlagen.";
             openModal('errorModal');
         }
@@ -131,6 +312,7 @@
             .then(r => r.json())
             .then(result => {
                 if (result.success) {
+                    merkeScrollposition();
                     window.location.reload();
                 } else {
                     localStorage.removeItem('openManageMitgliederModal');
@@ -150,20 +332,112 @@
         box.style.display = (box.style.display === 'none' || box.style.display === '') ? 'flex' : 'none';
     }
 
+    document.addEventListener('submit', function (event) {
+        if (!event.target.hasAttribute('onsubmit')) {
+            merkeScrollposition();
+        }
+    }, true);
+
     window.onload = function () {
+        passwortSchalterEinrichten();
         updateClock();
-        setInterval(updateClock, 1000);
+        setInterval(updateClock, 60000);
+
         setCurrentTimeForInput();
-        document.getElementById('historyCalendar').value = new Date().toISOString().slice(0, 10);
+        zeitIntervall = setInterval(function () {
+            setCurrentTimeForInput();
+        }, 60000);
+
+        document.getElementById('wunsch_zeitpunkt').addEventListener('focus', function () {
+            zeitAutomatischAktiv = false;
+        });
+
+        const gespeichertesMitglied = sessionStorage.getItem('completedMemberId');
+        const gespeicherteErledigtZeit = sessionStorage.getItem('completedTime');
+        sessionStorage.removeItem('completedMemberId');
+        sessionStorage.removeItem('completedTime');
+        if (gespeichertesMitglied !== null) {
+            const mitgliedFeld = document.querySelector('select[name="mitglied_id"]');
+            if (mitgliedFeld && Array.from(mitgliedFeld.options).some(option => option.value === gespeichertesMitglied)) {
+                mitgliedFeld.value = gespeichertesMitglied;
+            }
+        }
+        if (gespeicherteErledigtZeit !== null) {
+            document.getElementById('wunsch_zeitpunkt').value = gespeicherteErledigtZeit;
+            zeitAutomatischAktiv = false;
+        }
+
+        const historieBearbeiten = sessionStorage.getItem('historyReturnAfterSave') === 'true';
+        const gespeichertesDatum = sessionStorage.getItem('historyCalendarValue');
+        const gespeicherterWerFilter = sessionStorage.getItem('historyWerValue');
+        const gespeicherteScrollPosition = sessionStorage.getItem('historyScrollY');
+        const historieErfolgsmeldung = sessionStorage.getItem('historySuccessMessage');
+        const gespeicherteSeitenposition = sessionStorage.getItem('pageScrollY');
+        sessionStorage.removeItem('historyReturnAfterSave');
+        sessionStorage.removeItem('historyCalendarValue');
+        sessionStorage.removeItem('historyWerValue');
+        sessionStorage.removeItem('historyScrollY');
+        sessionStorage.removeItem('historySuccessMessage');
+        sessionStorage.removeItem('pageScrollY');
+        if (historieBearbeiten && gespeichertesDatum !== null) {
+            document.getElementById('historyCalendar').value = gespeichertesDatum;
+        }
+        if (historieBearbeiten && gespeicherterWerFilter !== null) {
+            document.getElementById('historyWerFilter').value = gespeicherterWerFilter;
+        }
+        setHistorieAnsicht(historieBearbeiten);
         filterHistorie();
+        if (historieErfolgsmeldung !== null) {
+            const meldung = document.getElementById('historySuccessMessage');
+            meldung.innerText = historieErfolgsmeldung;
+            meldung.classList.toggle('is-deleted', historieErfolgsmeldung === 'Gelöscht');
+            meldung.style.display = 'block';
+        }
+        if (historieBearbeiten && gespeicherteScrollPosition !== null) {
+            window.scrollTo(0, Number(gespeicherteScrollPosition));
+        } else if (gespeicherteSeitenposition !== null) {
+            window.scrollTo(0, Number(gespeicherteSeitenposition));
+        }
         if (localStorage.getItem('openManageMitgliederModal') === 'true') {
             localStorage.removeItem('openManageMitgliederModal');
             openModal('manageMitgliederModal');
         }
-
+        if (sessionStorage.getItem('openManageAufgabenModal') === 'true' || localStorage.getItem('openManageAufgabenModal') === 'true') {
+            const modalScrollTop = Number(sessionStorage.getItem('manageAufgabenScrollTop') || 0);
+            const seitenScrollY = Number(sessionStorage.getItem('manageAufgabenPageScrollY') || window.scrollY);
+            sessionStorage.removeItem('openManageAufgabenModal');
+            sessionStorage.removeItem('manageAufgabenScrollTop');
+            sessionStorage.removeItem('manageAufgabenPageScrollY');
+            localStorage.removeItem('openManageAufgabenModal');
+            window.scrollTo(0, seitenScrollY);
+            openModal('manageAufgabenModal');
+            window.requestAnimationFrame(function () {
+                const inhalt = document.querySelector('#manageAufgabenModal .modal-content');
+                if (inhalt) inhalt.scrollTop = modalScrollTop;
+            });
+        }
         const chartDaten = {{ chart_daten | tojson }};
         if (chartDaten.length > 0) {
             const ctx = document.getElementById('punkteChart');
+            const prozentBeschriftung = {
+                id: 'prozentBeschriftung',
+                afterDatasetsDraw(chart) {
+                    const daten = chart.data.datasets[0].data;
+                    const gesamt = daten.reduce((summe, wert) => summe + Number(wert), 0);
+                    const context = chart.ctx;
+                    context.save();
+                    context.font = 'bold 13px Arial';
+                    context.fillStyle = '#ffffff';
+                    context.textAlign = 'center';
+                    context.textBaseline = 'middle';
+                    chart.getDatasetMeta(0).data.forEach((segment, index) => {
+                        const prozent = gesamt > 0 ? Math.round((Number(daten[index]) / gesamt) * 100) : 0;
+                        const position = segment.tooltipPosition();
+                        context.fillText(prozent + '%', position.x, position.y);
+                    });
+                    context.restore();
+                }
+            };
             new Chart(ctx, {
                 type: 'pie',
                 data: {
@@ -173,7 +447,8 @@
                         backgroundColor: ['#4CAF50', '#2196F3', '#FF9800', '#9C27B0', '#e53e3e', '#38a169', '#718096']
                     }]
                 },
-                options: { plugins: { legend: { position: 'bottom' } } }
+                options: { plugins: { legend: { position: 'bottom' } } },
+                plugins: [prozentBeschriftung]
             });
         }
     };
@@ -183,69 +458,180 @@
 
 <div class="top-row">
     <span>Angemeldet als: <strong>{{ account_email }}</strong></span>
+    {% if not demo_aktiv %}<small>Einladungscode: <strong>{{ einladungscode }}</strong></small>{% endif %}
+    <small data-session-timer data-status-url="{{ url_for('sitzung_status') }}">Abmeldung bei Inaktivität in 24:00</small>
     <a href="/logout">Ausloggen</a>
 </div>
+{% if haushalt_error %}<p style="color: #c53030; font-weight: bold; text-align: center;">{{ haushalt_error }}</p>{% endif %}
+{% if demo_aktiv %}
+<section class="demo-active-banner">
+    <strong>Gast-Demo aktiv</strong>
+    <span>Hier kannst du Namen, Aufgaben und Gutscheine anlegen, Aufgaben erledigen und Punkte sammeln. Konto-, Haushalts-, Backup- und Nachrichteneinstellungen bleiben geschützt.</span>
+</section>
+{% endif %}
 
 <div class="header-container">
-    <h1 style="margin: 0; text-align: center;">ToDo-Battle</h1>
+    <h1 style="margin: 0; text-align: center;">🚀 <span>ToDo-Battle</span></h1>
     <div id="liveClock" class="datetime-display">Lade Zeit...</div>
 </div>
 
-<div class="card" style="background: #e6fffa; border-left: 5px solid #319795;">
-    <h2>Punktestand:</h2>
-    {% for mitglied in mitglieder %}
-        <p style="font-size: 18px;"><strong>{{ mitglied.name }}:</strong> {{ mitglied.punkte | pkt }} Punkte</p>
-    {% endfor %}
+<div class="news-button-row">
+    <button type="button" class="btn news-button" onclick="openModal('newsModal')">Neuerungen</button>
+    {% if not demo_aktiv and (not tutorial or not tutorial.tutorial_aktiv) %}<form action="{{ url_for('tutorial_starten') }}" method="post"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><button type="submit" class="btn news-button tutorial-start-button">Tutorial starten</button></form>{% endif %}
 </div>
 
-{% if chart_daten %}
-<div class="card">
-    <h2>Wer hat wie viel gemacht?</h2>
-    <div class="chart-wrap">
-        <canvas id="punkteChart"></canvas>
+<div id="newsModal" class="modal">
+    <div class="modal-content news-modal-content">
+        <span class="close-btn" onclick="closeModal('newsModal')">&times;</span>
+        <h2>Was ist neu?</h2>
+
+        <section class="news-entry">
+            <h3>31.08.2026</h3>
+            <ul>
+                <li>ToDo-Battle verwendet jetzt Nutzernamen statt E-Mail-Adressen; bestehende Adressen werden nach der einmaligen Umstellung gelöscht.</li>
+                <li>Kleine Fragezeichen im Tutorial führen direkt zum passenden Eingabebereich und erklären den nächsten Schritt.</li>
+                <li>Das Tutorial läuft jetzt direkt in der gewohnten App-Ansicht, kann übersprungen oder neu gestartet werden und belohnt den vollständigen Abschluss einmalig mit 5 Punkten.</li>
+                <li>Die Punkteliste zeigt die ersten drei Plätze jetzt mit Medaillen.</li>
+                <li>Die Gast-Demo lässt sich ohne Registrierung starten und speichert Aufgaben sowie Punkte 24 Stunden lang nur im eigenen Browser.</li>
+                <li>Angemeldete Nutzer sehen jetzt, wann ihre Sitzung bei weiterer Inaktivität endet.</li>
+                <li>Konten werden nach fünf falschen Anmeldeversuchen geschützt gesperrt und können vom Administrator wieder freigegeben werden.</li>
+                <li>Bei Wartungsarbeiten informiert die App jetzt klar und bringt angemeldete Nutzer danach automatisch zurück.</li>
+                <li>Auf Smartphones bleibt die App jetzt fest innerhalb der Bildschirmbreite.</li>
+            </ul>
+        </section>
+
+        <section class="news-entry">
+            <h3>30.08.2026</h3>
+            <ul>
+                <li>Die App lädt jetzt deutlich schneller.</li>
+                <li>Die eigene Historienseite bietet Filter, Tagespfeile, Bearbeiten, Löschen und „Rückgängig“.</li>
+                <li>Aufgaben können jetzt nach Name oder Punktzahl sortiert werden.</li>
+                <li>Aufgaben werden über die Checkbox links in der Karte erledigt, in der Historie gespeichert und bleiben verfügbar.</li>
+                <li>Haushalte lassen sich per Einladungscode wechseln, sicher neu erstellen oder löschen.</li>
+                <li>Passwort-Anzeige, 24-Stunden-Abmeldung und weitere Sicherheitsverbesserungen schützen deinen Zugang.</li>
+                <li>Backups, Formulare und Fehlermeldungen wurden verbessert.</li>
+            </ul>
+        </section>
+
+        <section class="news-entry">
+            <h3>29.08.2026</h3>
+            <ul>
+                <li>Anmeldung und Haushaltsdaten wurden besser geschützt.</li>
+                <li>Historieneinträge lassen sich bearbeiten oder löschen; Punkte werden automatisch angepasst.</li>
+            </ul>
+        </section>
+
+        <section class="news-entry">
+            <h3>31.07.2026</h3>
+            <ul>
+                <li>Mit Einladungscode einem Haushalt beitreten oder später wechseln.</li>
+                <li>Eigenen Haushalt erstellen oder den eigenen Zugang löschen.</li>
+            </ul>
+        </section>
+
+        <button type="button" class="btn news-close-button" onclick="closeModal('newsModal')">Schließen</button>
     </div>
 </div>
+
+{% if tutorial and (tutorial.tutorial_aktiv or tutorial.tutorial_bonus) %}
+<details class="card tutorial-panel" {% if tutorial.tutorial_aktiv %}open{% endif %}>
+    <summary>Kurzes Tutorial {% if tutorial.tutorial_bonus %}– vollständig ausgeführt{% endif %}</summary>
+    <p>Führe die drei Schritte direkt in deiner normalen App aus. Danach erhält der ausgewählte Kämpfer einmalig 5 Bonuspunkte.</p>
+    <div class="tutorial-achievements">
+        <div class="tutorial-achievement {% if tutorial.tutorial_kaempfer %}unlocked{% endif %}"><span>{{ '✅' if tutorial.tutorial_kaempfer else '🔒' }}</span><strong>Kämpfer anlegen</strong><small>Öffnet „Kämpfer verwalten“.</small><button class="tutorial-help" type="button" onclick="tutorialHilfe('kaempfer')" aria-label="Hilfe zum Kämpfer anlegen">?</button></div>
+        <div class="tutorial-achievement {% if tutorial.tutorial_aufgabe %}unlocked{% endif %}"><span>{{ '✅' if tutorial.tutorial_aufgabe else '🔒' }}</span><strong>Neue Aufgabe anlegen</strong><small>Öffnet „Aufgaben verwalten“.</small><button class="tutorial-help" type="button" onclick="tutorialHilfe('aufgabe')" aria-label="Hilfe zum Aufgabe anlegen">?</button></div>
+        <div class="tutorial-achievement {% if tutorial.tutorial_erledigt %}unlocked{% endif %}"><span>{{ '✅' if tutorial.tutorial_erledigt else '🔒' }}</span><strong>Aufgabe erledigen und abhaken</strong><small>Führt zur grünen Aufgabenkarte.</small><button class="tutorial-help" type="button" onclick="tutorialHilfe('erledigen')" aria-label="Hilfe zum Aufgabe abhaken">?</button></div>
+        <div class="tutorial-achievement {% if tutorial.tutorial_bonus %}unlocked bonus{% endif %}"><span>{{ '🏆' if tutorial.tutorial_bonus else '🔒' }}</span><strong>Tutorial vollständig ausgeführt</strong><small>+5 Bonuspunkte</small></div>
+    </div>
+    {% if tutorial.tutorial_aktiv %}<form action="{{ url_for('tutorial_ueberspringen') }}" method="post" class="tutorial-skip-form"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><button class="btn tutorial-skip" type="submit">Tutorial überspringen</button></form>{% endif %}
+</details>
+{% endif %}
+
+<section class="card score-overview-card">
+    <div class="score-list">
+        <h2>Punktestand:</h2>
+        {% for mitglied in mitglieder %}
+            <p class="leaderboard-entry"><span class="leaderboard-medal">{{ ['🥇', '🥈', '🥉'][loop.index0] if loop.index0 < 3 else loop.index ~ '.' }}</span><strong>{{ mitglied.name }}:</strong> {{ mitglied.punkte | pkt }} Punkte</p>
+        {% endfor %}
+    </div>
+    {% if chart_daten %}
+    <div class="chart-wrap score-chart" aria-label="Punkteverteilung">
+        <canvas id="punkteChart"></canvas>
+    </div>
+    {% endif %}
+</section>
+{% if demo_aktiv %}
+<section class="card demo-rewards-card">
+    <h2>Demo-Belohnungen</h2>
+    <p>Erledigt Aufgaben und schaltet gemeinsam kleine Erfolge frei.</p>
+    <div class="demo-rewards-grid">
+        {% for belohnung in demo_belohnungen %}
+        <div class="demo-reward {% if belohnung.freigeschaltet %}unlocked{% endif %}">
+            <span aria-hidden="true">{{ '🏆' if belohnung.freigeschaltet else '🔒' }}</span>
+            <strong>{{ belohnung.name }}</strong>
+            <small>ab {{ belohnung.punkte }} Punkten</small>
+        </div>
+        {% endfor %}
+    </div>
+</section>
 {% endif %}
 
 <div class="action-bar">
-    <button class="btn" style="background: #4a5568; font-size: 13px;" onclick="openModal('manageAufgabenModal')">Aufgaben verwalten</button>
+    <button class="btn manage-tasks-button" onclick="openModal('manageAufgabenModal')">Aufgaben verwalten</button>
     <button class="btn" style="background: #2b6cb0; font-size: 13px;" onclick="openModal('manageMitgliederModal')">Kämpfer verwalten</button>
+    <a href="{{ url_for('historie_seite') }}" class="btn history-page-link">Historie &amp; Verlauf</a>
 </div>
 
-<div class="flex-container">
+<div class="flex-container main-action-cards">
     <!-- AUFGABE ERLEDIGT -->
-    <div class="card flex-child" style="background: #e6fffa; border-left: 5px solid #4CAF50;">
+    <div class="card flex-child task-action-card" style="background: #f8fafc; border-left: 5px solid #4CAF50;">
+        <button type="button" class="btn manage-tasks-button mobile-manage-tasks-button" onclick="openModal('manageAufgabenModal')">Aufgaben verwalten</button>
+        <a href="{{ url_for('historie_seite') }}" class="btn history-page-link mobile-history-page-link">Historie &amp; Verlauf</a>
         <h2>Aufgabe erledigt?</h2>
-        <form onsubmit="handleAsyncForm(event, '/erledige_aufgabe', false)">
+        <div class="task-sort-row">
+            <label for="taskSorting">Aufgaben sortieren:</label>
+            <select id="taskSorting" onchange="aufgabenSortierungAendern(this.value)">
+                <option value="name_auf" {% if aufgaben_sortierung == 'name_auf' %}selected{% endif %}>Name A–Z</option>
+                <option value="name_ab" {% if aufgaben_sortierung == 'name_ab' %}selected{% endif %}>Name Z–A</option>
+                <option value="punkte_hoch" {% if aufgaben_sortierung == 'punkte_hoch' %}selected{% endif %}>Wenig Punkte zuerst</option>
+                <option value="punkte_runter" {% if aufgaben_sortierung == 'punkte_runter' %}selected{% endif %}>Viele Punkte zuerst</option>
+            </select>
+        </div>
+        <form id="directTaskForm" onsubmit="handleAsyncForm(event, '/erledige_aufgabe', false)">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="aufgabe_id" value="">
             <label>Wer?</label>
             <select name="mitglied_id">
                 {% for mitglied in mitglieder %}
                 <option value="{{ mitglied.id }}">{{ mitglied.name }}</option>
                 {% endfor %}
             </select>
-            <label>Was wurde erledigt?</label>
-            <select name="aufgabe_id">
-                {% for aufgabe in aufgaben %}
-                <option value="{{ aufgabe.id }}">{{ aufgabe.name }} (+{{ aufgabe.punkte | pkt }} P)</option>
-                {% else %}
-                <option disabled>Noch keine Aufgaben angelegt</option>
-                {% endfor %}
-            </select>
             <label style="margin-top: 10px; display: block;">Wann erledigt?</label>
             <input type="datetime-local" id="wunsch_zeitpunkt" name="wunsch_zeitpunkt" required>
-            <br><br>
-            <button type="submit" class="btn" style="width: 100%;">Punkte gutschreiben</button>
+            <label>Was wurde erledigt?</label>
+            <p class="direct-task-hint">Zum Erledigen links in der Karte abhaken. Die Aufgabe bleibt verfügbar.</p>
+            <div class="direct-task-list">
+                {% for aufgabe in aufgaben %}
+                <div class="direct-task-button">
+                    <input type="checkbox" class="direct-task-checkbox" data-task-id="{{ aufgabe.id }}" onchange="if (this.checked) aufgabeDirektErledigen(this)" aria-label="{{ aufgabe.name }} abhaken">
+                    <span class="direct-task-content"><span>{{ aufgabe.name }}</span><strong>+{{ aufgabe.punkte | pkt }} P</strong></span>
+                </div>
+                {% else %}
+                <p>Noch keine Aufgaben angelegt</p>
+                {% endfor %}
+            </div>
         </form>
     </div>
 
     <!-- WUENSCHE FUER GUTSCHEIN -->
-    <div class="card flex-child" style="background: #e6fffa; border-left: 5px solid #FF9800;">
+    <div class="card flex-child voucher-action-card" style="background: #f8fafc; border-left: 5px solid #FF9800;">
         <h2>Wünsche für Gutschein</h2>
         <div class="card-buttons-inline">
             <button type="button" class="btn btn-small" style="background: #9C27B0;" onclick="openModal('gutscheinModal')">Neu erstellen</button>
             <button type="button" class="btn btn-small" style="background: #4a5568;" onclick="openModal('manageGutscheineModal')">Verwalten</button>
         </div>
         <form onsubmit="handleAsyncForm(event, '/gutschein_einloesen', false)">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
             <label>Welcher Gutschein?</label>
             <select name="gutschein_id">
                 {% for g in gutscheine %}
@@ -268,6 +654,7 @@
         {% for mitglied in mitglieder %}
         <div class="edit-row">
             <form onsubmit="handleMitgliedAction(event, '/edit_mitglied', event.submitter.value)">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="mitglied_id" value="{{ mitglied.id }}">
                 <input type="text" name="mitglied_name" value="{{ mitglied.name }}" required>
                 <button type="submit" value="speichern" class="btn" style="background:#4CAF50; padding:10px;">Speichern</button>
@@ -281,6 +668,7 @@
         <div style="margin-top: 20px; background: #f7fafc; padding: 15px; border-radius: 6px; border: 1px solid #e2e8f0;">
             <strong style="display:block; margin-bottom: 5px;">Neuen Kämpfer hinzufügen:</strong>
             <form onsubmit="handleMitgliedAction(event, '/neues_mitglied', null)">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                 <input type="text" name="neuer_name" placeholder="Name des neuen Kämpfers" required>
                 <button type="submit" class="btn" style="background:#2b6cb0; width:100%;">Hinzufügen</button>
             </form>
@@ -294,6 +682,7 @@
         <span class="close-btn" onclick="closeModal('gutscheinModal')">&times;</span>
         <h2>Neuen Wunsch erstellen</h2>
         <form action="/neuer_gutschein" method="POST">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
             <input type="text" name="g_name" placeholder="Was? (z.B. 1x Kinoabend)" required>
             <input type="text" inputmode="decimal" name="g_kosten" placeholder="Punkte (z.B. 15 oder 1,5)" required>
             <label style="display:block; margin-top:10px;">Von:</label>
@@ -319,25 +708,34 @@
         <div style="margin-bottom: 20px; background: #f7fafc; padding: 15px; border-radius: 6px; border: 1px solid #e2e8f0;">
             <strong style="display:block; margin-bottom: 5px;">Neue Aufgabe erstellen:</strong>
             <form action="/neue_aufgabe" method="POST">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                 <input type="text" name="aufgaben_name" placeholder="z.B. Wäsche aufhängen" required>
                 <input type="text" inputmode="decimal" name="aufgaben_punkte" placeholder="Punkte (z.B. 30 oder 1,5)" required>
                 <button type="submit" class="btn" style="background: #2196F3; width: 100%;">Aufgabe speichern</button>
             </form>
         </div>
 
+        <form id="aufgabenBulkForm" action="/aufgaben_speichern" method="POST" onsubmit="merkeAufgabenBearbeitungsposition()">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        </form>
         {% for aufgabe in aufgaben %}
-        <div class="edit-row">
-            <form action="/edit_aufgabe" method="POST">
+        <div class="edit-row task-edit-row">
+            <input form="aufgabenBulkForm" type="hidden" name="aufgabe_id" value="{{ aufgabe.id }}">
+            <input form="aufgabenBulkForm" type="text" name="aufgabe_name" value="{{ aufgabe.name }}" required>
+            <input form="aufgabenBulkForm" type="text" inputmode="decimal" name="aufgabe_punkte" value="{{ aufgabe.punkte | pkt }}" required>
+            <form action="/edit_aufgabe" method="POST" class="task-delete-form">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="aufgabe_id" value="{{ aufgabe.id }}">
-                <input type="text" name="aufgabe_name" value="{{ aufgabe.name }}" required>
-                <input type="text" inputmode="decimal" name="aufgabe_punkte" value="{{ aufgabe.punkte | pkt }}" required style="max-width: 80px;">
-                <button type="submit" name="aktion" value="speichern" class="btn" style="background:#4CAF50; padding:10px;">Speichern</button>
-                <button type="submit" name="aktion" value="loeschen" class="btn" style="background:#e53e3e; padding:10px;">Löschen</button>
+                <button type="submit" name="aktion" value="loeschen" class="btn task-delete-button" onclick="if (!confirm('Diese Aufgabe wirklich löschen?')) return false; merkeAufgabenBearbeitungsposition();">Löschen</button>
             </form>
         </div>
         {% else %}
         <p>Noch keine Aufgaben vorhanden.</p>
         {% endfor %}
+        <div class="task-editor-actions">
+            <button type="submit" form="aufgabenBulkForm" class="btn task-save-all-button" {% if not aufgaben %}disabled{% endif %}>Speichern</button>
+            <button type="button" class="btn task-close-button" onclick="closeModal('manageAufgabenModal')">Bearbeitung schließen</button>
+        </div>
     </div>
 </div>
 
@@ -349,6 +747,7 @@
         {% for g in gutscheine %}
         <div class="edit-row">
             <form action="/edit_gutschein" method="POST" style="flex-direction: column; align-items: stretch;">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="gutschein_id" value="{{ g.id }}">
                 <input type="text" name="g_name" value="{{ g.name }}" required>
                 <input type="text" inputmode="decimal" name="g_kosten" value="{{ g.kosten | pkt }}" required>
@@ -380,20 +779,63 @@
 </div>
 
 <!-- MODAL: PASSWORT AENDERN -->
-<div id="passwordModal" class="modal">
+{% if not demo_aktiv %}<div id="passwordModal" class="modal">
     <div class="modal-content">
         <span class="close-btn" onclick="closeModal('passwordModal')">&times;</span>
-        <h2>Passwort ändern</h2>
+        <h2>Benutzereinstellungen</h2>
+        <h3>Passwort ändern</h3>
         <form onsubmit="handleAsyncForm(event, '/change_password', false)">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
             <label>Aktuelles Passwort:</label>
             <input type="password" name="altes_passwort" required>
             <label style="margin-top: 10px; display:block;">Neues Passwort:</label>
-            <input type="password" name="neues_passwort" required>
+            <input type="password" name="neues_passwort" minlength="8" autocomplete="new-password" required>
+            <p class="password-rules">Mindestens 8 Zeichen mit Großbuchstaben, Kleinbuchstaben und einer Zahl.</p>
             <br><br>
             <button type="submit" class="btn" style="background: #2b6cb0; width: 100%;">Passwort aktualisieren</button>
         </form>
+
+        <hr>
+        <h3>Haushalt</h3>
+        <form action="/haushalt_wechseln" method="POST">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <input type="text" name="einladungscode" placeholder="Einladungscode des anderen Haushalts" maxlength="6" style="text-transform: uppercase;" required>
+            <button type="submit" class="btn" style="background: #2b6cb0; width: 100%;">Haushalt wechseln</button>
+        </form>
+        <form action="/neuer_haushalt" method="POST" onsubmit="if (!confirm('Möchtest du deinen bisherigen Haushalt wirklich verlassen und einen neuen leeren Haushalt erstellen? Die bisherigen Daten bleiben für andere verbundene Accounts erhalten.')) return false; merkeScrollposition();">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <input type="password" name="passwort" placeholder="Passwort zur Bestätigung" required>
+            <label style="display:flex; align-items:flex-start; gap:8px; margin:8px 0; font-size:13px;">
+                <input type="checkbox" name="bestaetigt" value="ja" required style="width:auto; margin:2px 0;">
+                Ja, ich möchte den bisherigen Haushalt verlassen und einen neuen leeren Haushalt erstellen.
+            </label>
+            <button type="submit" class="btn" style="background: #718096; width: 100%;">Neuen leeren Haushalt erstellen</button>
+        </form>
+        <p style="font-size: 13px; color: #4a5568;">Beim Wechsel oder Erstellen bleiben die Daten im bisherigen Haushalt erhalten.</p>
+
+        <hr>
+        <h3 style="color:#c53030;">Haushalt löschen</h3>
+        <form action="/haushalt_loeschen" method="POST" onsubmit="if (!confirm('Diesen Haushalt und alle enthaltenen Aufgaben, Punkte, Gutscheine und Verläufe wirklich endgültig löschen?')) return false; merkeScrollposition();">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <input type="password" name="passwort" placeholder="Passwort zur Bestätigung" required>
+            <label style="display:flex; align-items:flex-start; gap:8px; margin:8px 0; font-size:13px;">
+                <input type="checkbox" name="bestaetigt" value="ja" required style="width:auto; margin:2px 0;">
+                Ja, ich möchte diesen Haushalt und seine gesamten Daten endgültig löschen.
+            </label>
+            <button type="submit" class="btn" style="background:#c53030; width:100%;">Haushalt endgültig löschen</button>
+        </form>
+        <p style="font-size: 13px; color: #c53030;">Das ist nur möglich, wenn kein weiterer Account mit diesem Haushalt verbunden ist. Dein eigener Account bleibt bestehen.</p>
+
+        <hr>
+        <h3>Account löschen</h3>
+        <form action="/account_loeschen" method="POST">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <input type="password" name="passwort" placeholder="Passwort zur Bestätigung" required>
+            <button type="submit" class="btn" style="background: #e53e3e; width: 100%;">Account endgültig löschen</button>
+        </form>
+        <p style="font-size: 13px; color: #4a5568;">Dein Nutzerkonto wird gelöscht. Die Daten des Haushalts bleiben erhalten.</p>
     </div>
-</div>
+</div>{% endif %}
 
 <!-- MODAL: GUTSCHEIN ABHAKEN -->
 <div id="abhakenModal" class="modal">
@@ -401,6 +843,7 @@
         <span class="close-btn" onclick="closeModal('abhakenModal')">&times;</span>
         <h2>Gutschein als erledigt markieren</h2>
         <form onsubmit="handleAsyncForm(event, '/abhaken_gutschein', false)">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" id="abhaken_historie_id" name="historie_id">
             <button type="submit" class="btn" style="background: #4CAF50; width: 100%;">Bestätigen</button>
         </form>
@@ -408,42 +851,77 @@
 </div>
 
 <!-- HISTORIE -->
-<div class="card" style="background: #eef2f7;">
+{% if false %}
+<div class="card" style="background: #f8fafc;">
     <h2>Historie & Verlauf</h2>
-    <div class="filter-row">
-        <div style="flex: 1;">
-            <label style="font-weight: bold; display: block; margin-bottom: 5px;">Datum:</label>
-            <div style="display: flex; gap: 8px;">
-                <input type="date" id="historyCalendar" onchange="filterHistorie()" style="margin: 0;">
-                <button class="btn" style="background: #718096; padding: 10px;" onclick="heuteSetzen()">Heute</button>
+    <form id="historyFilterForm" action="/" method="GET">
+        <input type="hidden" id="historyPage" name="verlauf_seite" value="{{ verlauf_seite }}">
+        <div class="filter-row">
+            <div style="flex: 1;">
+                <label style="font-weight: bold; display: block; margin-bottom: 5px;">Datum:</label>
+                <div style="display: flex; gap: 8px;">
+                    <button type="button" class="btn" style="background: #718096; padding: 10px; width: auto;" onclick="verlaufTagWechseln(-1)" aria-label="Vorheriger Tag">&#8592;</button>
+                    <input type="date" id="historyCalendar" name="verlauf_datum" value="{{ verlauf_datum }}" onchange="submitHistorieFilter()" style="margin: 0;">
+                    <button type="button" class="btn" style="background: #718096; padding: 10px; width: auto;" onclick="verlaufTagWechseln(1)" aria-label="Nächster Tag">&#8594;</button>
+                    <button type="button" class="btn" style="background: #718096; padding: 10px; width: auto;" onclick="heuteSetzen()">Heute</button>
+                </div>
+            </div>
+            <div style="flex: 1;">
+                <label style="font-weight: bold; display: block; margin-bottom: 5px;">Wer:</label>
+                <select id="historyWerFilter" name="verlauf_wer" onchange="submitHistorieFilter()" style="margin: 0;">
+                    <option value="">Alle</option>
+                    {% for m in mitglieder %}
+                    <option value="{{ m.name }}" {% if verlauf_wer == m.name %}selected{% endif %}>{{ m.name }}</option>
+                    {% endfor %}
+                </select>
             </div>
         </div>
-        <div style="flex: 1;">
-            <label style="font-weight: bold; display: block; margin-bottom: 5px;">Wer:</label>
-            <select id="historyWerFilter" onchange="filterHistorie()" style="margin: 0;">
-                <option value="">Alle</option>
-                {% for m in mitglieder %}
-                <option value="{{ m.name }}">{{ m.name }}</option>
-                {% endfor %}
-            </select>
+        <div style="margin-bottom: 10px; display: flex; gap: 8px;">
+            <button type="button" class="btn" style="background: #718096; padding: 8px 12px; font-size: 12px;" onclick="alleVerlaeufeAnzeigen()">Alle anzeigen</button>
+            <button type="button" id="historyViewButton" class="btn" style="background: #2b6cb0; padding: 8px 12px; font-size: 12px;" onclick="toggleHistorieAnsicht()">Bearbeiten</button>
         </div>
-    </div>
-    <div style="margin-bottom: 10px;">
-        <button class="btn" style="background: #718096; padding: 8px 12px; font-size: 12px;" onclick="document.getElementById('historyCalendar').value=''; document.getElementById('historyWerFilter').value=''; filterHistorie();">Alle anzeigen</button>
-    </div>
+    </form>
+    <p id="historySuccessMessage" class="history-success-message" role="status"></p>
 
     <div class="table-responsive">
-        <table id="historyTable">
+        <table id="historyTable" style="min-width: 780px;">
             <thead>
-                <tr><th>Datum/Zeit</th><th>Wer</th><th>Aktion</th><th>Punkte</th></tr>
+                <tr class="history-normal-header"><th>Datum/Zeit</th><th>Wer</th><th>Aktion</th><th>Punkte</th></tr>
+                <tr>
+                    <th class="history-edit-header" colspan="4">
+                        <div class="history-edit-header-grid">
+                            <span>Datum &amp; Uhrzeit</span>
+                            <span>Wer</span>
+                            <span>Aktion</span>
+                            <span>Punkte</span>
+                            <span>Speichern oder Löschen</span>
+                        </div>
+                    </th>
+                </tr>
             </thead>
             <tbody>
                 {% for eintrag in historie %}
                 <tr class="history-row" data-date="{{ eintrag.nur_datum }}" data-member="{{ eintrag.mitglied_name }}">
-                    <td>{{ eintrag.datum }}</td>
-                    <td>{{ eintrag.mitglied_name }}</td>
-                    <td>{{ eintrag.aktion }} {% if eintrag.status == 'erledigt' %}<span style="color:#319795; font-weight:bold;">[ERLEDIGT]</span>{% endif %}</td>
-                    <td style="color: {% if eintrag.punkte_effekt > 0 %}green{% else %}red{% endif %};"><strong>{{ eintrag.punkte_effekt | pkt }}</strong></td>
+                    <td class="history-normal-cell">{{ eintrag.datum }}</td>
+                    <td class="history-normal-cell">{{ eintrag.mitglied_name }}</td>
+                    <td class="history-normal-cell">{% if eintrag.aktion.startswith('Aufgabe erledigt:') %}<span class="history-completed-label">Aufgabe erledigt:</span>{{ eintrag.aktion[17:] }}{% else %}{{ eintrag.aktion }}{% endif %}</td>
+                    <td class="history-normal-cell" style="color: {% if eintrag.punkte_effekt > 0 %}green{% else %}red{% endif %};"><strong>{{ eintrag.punkte_effekt | pkt }}</strong></td>
+                    <td class="history-edit-cell" colspan="4">
+                        <form class="history-edit-form" onsubmit="handleHistorie(event)">
+                            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="historie_id" value="{{ eintrag.id }}">
+                            <input type="datetime-local" name="historie_zeitpunkt" value="{{ eintrag.datum_eingabe }}" aria-label="Datum und Uhrzeit" required>
+                            <select name="mitglied_name" aria-label="Wer" required>
+                                {% for m in mitglieder %}<option value="{{ m.name }}" {% if m.name == eintrag.mitglied_name %}selected{% endif %}>{{ m.name }}</option>{% endfor %}
+                            </select>
+                            <input type="text" name="historie_aktion" value="{{ eintrag.aktion }}" aria-label="Aktion" required>
+                            <input type="text" inputmode="decimal" name="punkte_effekt" value="{{ eintrag.punkte_effekt | pkt }}" aria-label="Punkte" required>
+                            <span style="display:flex; gap:5px;">
+                                <button type="submit" value="speichern" class="btn btn-small" style="background:#4CAF50;">Speichern</button>
+                                <button type="submit" value="loeschen" class="btn btn-small" style="background:#e53e3e;" onclick="return confirm('Diesen Historieneintrag wirklich löschen? Der Punktestand wird angepasst.')">Löschen</button>
+                            </span>
+                        </form>
+                    </td>
                 </tr>
                 {% endfor %}
                 <tr id="no-history-msg" style="display: none;"><td colspan="4" style="text-align: center; color: #718096; font-style: italic;">Keine Einträge gefunden.</td></tr>
@@ -451,36 +929,52 @@
         </table>
     </div>
 
+    <div style="display: flex; justify-content: center; align-items: center; gap: 12px; margin-top: 12px;">
+        {% if verlauf_seite > 1 %}
+        <a class="btn btn-small" style="background:#718096; text-decoration:none;" href="{{ url_for('home', verlauf_datum=verlauf_datum, verlauf_wer=verlauf_wer, verlauf_seite=verlauf_seite-1) }}">&#8592; Zurück</a>
+        {% endif %}
+        <span>Seite {{ verlauf_seite }} von {{ verlauf_seiten }} · {{ verlauf_gesamt }} Einträge</span>
+        {% if verlauf_seite < verlauf_seiten %}
+        <a class="btn btn-small" style="background:#718096; text-decoration:none;" href="{{ url_for('home', verlauf_datum=verlauf_datum, verlauf_wer=verlauf_wer, verlauf_seite=verlauf_seite+1) }}">Weiter &#8594;</a>
+        {% endif %}
+    </div>
+
     <h3 style="margin-top: 30px; border-top: 2px dashed #cbd5e0; padding-top: 15px; color: #b7791f;">Gutscheine</h3>
     <div class="archive-list">
-        {% set hat_offene = false %}
-        {% for eintrag in historie %}
-        {% if eintrag.status == 'eingeloest' %}
-        {% set hat_offene = true %}
+        {% for eintrag in offene_gutscheine %}
         <div class="archive-item">
             <input type="checkbox" onclick="triggerAbhaken('{{ eintrag.id }}')">
             <span><strong>{{ eintrag.datum }}</strong> - {{ eintrag.mitglied_name }}: {{ eintrag.aktion }}</span>
         </div>
-        {% endif %}
-        {% endfor %}
-        {% if not hat_offene %}
+        {% else %}
         <p style="color: #718096; font-style: italic;">Aktuell keine offenen Gutscheine.</p>
-        {% endif %}
+        {% endfor %}
     </div>
 </div>
+{% endif %}
 
 <div class="footer-bar">
-    <div>ToDo-Battle</div>
+    <div class="footer-version">
+        <span>ToDo-Battle v0.4 by buengi1986</span>
+        <span>Aktualisiert am: 01.09.2026</span>
+    </div>
     <div class="footer-right">
-        <button class="backup-btn" style="background:#2b6cb0;" onclick="openModal('passwordModal')">Passwort ändern</button>
+        {% if admin_ist_angemeldet %}
+        <a href="{{ url_for('verwaltung') }}" class="backup-btn" style="background:#6b46c1;">Adminansicht</a>
+        {% endif %}
+        <a href="https://www.paypal.com/pools/c/9sbuaDYTh0" target="_blank" rel="noopener noreferrer" class="backup-btn" style="background:#0070ba;">Freiwillig unterstützen ❤️</a>
+        {% if not demo_aktiv %}
+        <button class="backup-btn" style="background:#2b6cb0;" onclick="openModal('passwordModal')">Benutzereinstellungen</button>
         <a href="/download_backup" class="backup-btn">Backup sichern</a>
         <button class="backup-btn" style="background:#4a5568;" onclick="openModal('restoreModal')">Backup einspielen</button>
         <div class="danger-trigger" onclick="toggleDangerZone()">Reset</div>
+        {% endif %}
     </div>
 </div>
 
-<div id="dangerBox" class="hidden-danger-input">
+{% if not demo_aktiv %}<div id="dangerBox" class="hidden-danger-input">
     <form onsubmit="handleAsyncForm(event, '/reset_app', true)" style="display: flex; flex-direction: column; gap: 10px; width: 100%;">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
         <span style="color: #e53e3e; font-weight: bold; text-align: center;">Komplett-Reset:</span>
         <input type="password" name="reset_password" placeholder="Dein Account-Passwort" required>
         <button type="submit" class="btn" style="background: #e53e3e; width: 100%;">App plattmachen</button>
@@ -492,12 +986,31 @@
         <span class="close-btn" onclick="closeModal('restoreModal')">&times;</span>
         <h2>Backup wiederherstellen</h2>
         <form onsubmit="handleAsyncForm(event, '/upload_backup', false)">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
             <input type="file" name="backup_file" accept=".db" required>
             <br><br>
             <button type="submit" class="btn" style="background: #4a5568; width: 100%;">Backup einspielen</button>
         </form>
     </div>
 </div>
+{% endif %}
 
+<script>
+(function wartungBeobachten() {
+    window.setTimeout(function statusPruefen() {
+        fetch('{{ url_for("wartung_status") }}', {cache: 'no-store', credentials: 'same-origin'})
+            .then(function (antwort) { return antwort.ok ? antwort.json() : Promise.reject(); })
+            .then(function (daten) {
+                if (daten.zugriff_gesperrt) {
+                    window.location.replace('{{ url_for("wartung") }}');
+                    return;
+                }
+                window.setTimeout(statusPruefen, 5000);
+            })
+            .catch(function () { window.setTimeout(statusPruefen, 5000); });
+    }, 5000);
+}());
+</script>
+<script src="{{ url_for('static', filename='session-timer.js', v='20260831-v6') }}"></script>
 </body>
 </html>

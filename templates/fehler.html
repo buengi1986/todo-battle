@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{ status }} – {{ titel }} | ToDo-Battle</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/public.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/mobile.css', v='20260831-v4') }}">
+</head>
+<body>
+<main class="public-layout error-page-layout">
+    <section class="card auth-card error-page-card">
+        <p class="eyebrow">Fehler {{ status }}</p>
+        <h1 class="error-page-title">{{ titel }}</h1>
+        <p>{{ nachricht }}</p>
+        <a href="/" class="btn error-page-button">Zurück zu ToDo-Battle</a>
+    </section>
+</main>
+</body>
+</html>

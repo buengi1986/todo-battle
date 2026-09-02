@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ToDo-Battle - Einrichtung</title>
+<meta name="robots" content="noindex, nofollow">
 <style>
     body { font-family: Arial, sans-serif; background: #f4f4f9; padding: 15px; max-width: 550px; margin: 20px auto; text-align: center; box-sizing: border-box; }
     .card { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); box-sizing: border-box; }
@@ -22,28 +23,58 @@
         .card { padding: 30px; }
     }
 </style>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/mobile.css', v='20260831-v4') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/tutorial.css', v='20260831-v9') }}">
 </head>
 <body>
 <div class="top-bar">
     <span>Angemeldet als: <strong>{{ account_email }}</strong></span>
+    <span data-session-timer data-status-url="{{ url_for('sitzung_status') }}">Abmeldung bei Inaktivität in 24:00</span>
     <a href="/logout">Ausloggen</a>
 </div>
 <div class="card">
     <h1>Willkommen zum ToDo-Battle!</h1>
     <p>Trage die Kämpfer für deinen Haushalt ein, damit das Battle beginnen kann.</p>
+    {% if haushalt_error %}<p style="color: #c53030; font-weight: bold;">{{ haushalt_error }}</p>{% endif %}
 
-    <div class="invite-section">
+    {% if tutorial and tutorial.tutorial_aktiv %}
+    <details class="tutorial-panel" open>
+        <summary>Kurzes Tutorial</summary>
+        <p>Lege zuerst einen Kämpfer an. Danach führt dich die normale App durch Aufgabe anlegen und abhaken.</p>
+        <div class="tutorial-achievements">
+            <div class="tutorial-achievement {% if tutorial.tutorial_kaempfer %}unlocked{% endif %}"><span>{{ '✅' if tutorial.tutorial_kaempfer else '👉' }}</span><strong>Kämpfer anlegen</strong><small>Unten einen Namen eintragen und hinzufügen.</small><a class="tutorial-help" href="#kaempfer-anlegen" aria-label="Zum Kämpfer anlegen">?</a></div>
+            <div class="tutorial-achievement"><span>🔒</span><strong>Neue Aufgabe anlegen</strong></div>
+            <div class="tutorial-achievement"><span>🔒</span><strong>Aufgabe erledigen und abhaken</strong></div>
+            <div class="tutorial-achievement"><span>🔒</span><strong>Tutorial vollständig ausgeführt</strong><small>+5 Bonuspunkte</small></div>
+        </div>
+        <form action="{{ url_for('tutorial_ueberspringen') }}" method="post" class="tutorial-skip-form"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="weiter" value="{{ url_for('einrichtung') }}"><button class="btn tutorial-skip" type="submit">Tutorial überspringen</button></form>
+    </details>
+    {% endif %}
+
+    {% if not demo_aktiv %}<div class="invite-section">
         <strong style="color: #2b6cb0; display: block;">Euer Einladungscode</strong>
         <p style="font-size: 13px; color: #4a5568; margin: 5px 0;">Gib diesen Code an dein Partner/Familienmitglied weiter, damit er sich bei der Registrierung eurem Haushalt anschließen kann (dann teilt ihr euch dieselbe Liste).</p>
         <div class="invite-code">{{ einladungscode }}</div>
         {% if haushalt_accounts %}
-        <p style="font-size: 12px; color: #718096; margin-top: 10px;">Bereits verknüpfte E-Mail-Adressen: {{ haushalt_accounts | join(', ') }}</p>
+        <p style="font-size: 12px; color: #718096; margin-top: 10px;">Bereits verknüpfte Nutzerkonten: {{ haushalt_accounts | join(', ') }}</p>
         {% endif %}
     </div>
+
+    <div id="kaempfer-anlegen" class="member-section">
+        <strong style="color: #2b6cb0; display: block;">Anderem Haushalt beitreten</strong>
+        <p style="font-size: 13px; color: #4a5568;">Wenn du schon einen Einladungscode bekommen hast, kannst du hier zum gemeinsamen Haushalt wechseln.</p>
+        <form action="/haushalt_wechseln" method="POST">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="weiter" value="einrichtung">
+            <input type="text" name="einladungscode" placeholder="Einladungscode" maxlength="6" style="text-transform: uppercase;" required>
+            <button type="submit" class="btn" style="background: #2b6cb0;">Haushalt wechseln</button>
+        </form>
+    </div>{% endif %}
 
     <div class="member-section">
         <strong style="color: #2b6cb0; display: block;">Kämpfer eintragen</strong>
         <form action="/setup_app" method="POST">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
             <input type="text" name="mitglied_name" placeholder="Name des Mitglieds" required>
             <button type="submit" class="btn" style="background: #2196F3;">Kämpfer hinzufügen</button>
         </form>
@@ -62,17 +93,18 @@
 
     <hr>
 
-    <div class="member-section" style="background: #f0fff4; border-color: #68d391;">
+    {% if not demo_aktiv %}<div class="member-section" style="background: #f0fff4; border-color: #68d391;">
         <strong style="color: #2f855a; display: block;">Backup direkt einspielen</strong>
         <p style="font-size: 13px; color: #4a5568;">Lade eine alte .db-Datei hoch, um Kämpfer und Punkte für diesen Haushalt wiederherzustellen.</p>
         <form id="directBackupForm">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
             <input type="file" id="backupFile" name="backup_file" accept=".db" required>
             <button type="submit" class="btn" style="background: #38a169;">Backup einspielen & starten</button>
             <div id="backupStatus" class="status-msg"></div>
         </form>
-    </div>
+    </div>{% endif %}
 
-    <form action="/" method="GET">
+    <form action="{{ url_for('home') }}" method="GET">
         <button type="submit" class="btn" style="background: #4CAF50;" {% if not mitglieder %}disabled{% endif %}>
             Fertig! Battle starten
         </button>
@@ -86,8 +118,7 @@ document.getElementById('directBackupForm').addEventListener('submit', function 
     const statusDiv = document.getElementById('backupStatus');
     if (fileInput.files.length === 0) return;
 
-    const formData = new FormData();
-    formData.append('backup_file', fileInput.files[0]);
+    const formData = new FormData(e.currentTarget);
     statusDiv.style.color = '#3182ce';
     statusDiv.innerText = 'Lade Backup hoch...';
 
@@ -97,7 +128,7 @@ document.getElementById('directBackupForm').addEventListener('submit', function 
             if (data.success) {
                 statusDiv.style.color = '#38a169';
                 statusDiv.innerText = 'Erfolg! Leite weiter...';
-                setTimeout(() => { window.location.replace('/'); }, 800);
+                setTimeout(() => { window.location.replace('{{ url_for("home") }}'); }, 800);
             } else {
                 statusDiv.style.color = '#e53e3e';
                 statusDiv.innerText = 'Fehler: ' + data.error;
@@ -109,5 +140,22 @@ document.getElementById('directBackupForm').addEventListener('submit', function 
         });
 });
 </script>
+<script>
+(function wartungBeobachten() {
+    window.setTimeout(function statusPruefen() {
+        fetch('{{ url_for("wartung_status") }}', {cache: 'no-store', credentials: 'same-origin'})
+            .then(function (antwort) { return antwort.ok ? antwort.json() : Promise.reject(); })
+            .then(function (daten) {
+                if (daten.zugriff_gesperrt) {
+                    window.location.replace('{{ url_for("wartung") }}');
+                    return;
+                }
+                window.setTimeout(statusPruefen, 5000);
+            })
+            .catch(function () { window.setTimeout(statusPruefen, 5000); });
+    }, 5000);
+}());
+</script>
+<script src="{{ url_for('static', filename='session-timer.js', v='20260831-v6') }}"></script>
 </body>
 </html>

@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>ToDo-Battle – Verwaltung</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}?v=20260831-v8">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/mobile.css', v='20260831-v4') }}">
+</head>
+<body>
+<header class="admin-header">
+    <div><span class="eyebrow">Nur für den Administrator</span><h1>ToDo-Battle Verwaltung</h1></div>
+    {% if auto_reload and auto_reload_eingerichtet %}
+    <div class="header-reload-status" role="status" aria-live="polite">
+        <span class="header-reload-spinner" aria-hidden="true"></span>
+        <span>Bitte warten – App wird neu geladen …</span>
+    </div>
+    {% endif %}
+    <div class="admin-header-actions">
+        <a class="button secondary" href="{{ url_for('home') }}">Zur App</a>
+        <a class="button danger" href="{{ url_for('logout') }}">Ausloggen</a>
+    </div>
+    <span data-session-timer data-status-url="{{ url_for('sitzung_status') }}">Abmeldung bei Inaktivität in 24:00</span>
+</header>
+
+{% if meldung %}<div class="notice">{{ meldung }}</div>{% endif %}
+{% if temp_passwort %}
+<section class="temporary-password">
+    <strong>Einmaliges Übergangspasswort:</strong>
+    <code>{{ temp_passwort }}</code>
+    <p>Jetzt sicher an die betroffene Person übergeben. Es wird weder gespeichert noch erneut angezeigt.</p>
+</section>
+{% endif %}
+
+<section class="card maintenance-card {% if wartung_aktiv %}maintenance-active{% endif %}">
+    <div><h2>Wartungsmodus</h2><p>{% if wartung_aktiv %}Aktiv: Normale Nutzer sehen derzeit nur die Wartungsseite.{% else %}Ausgeschaltet: Die App ist normal erreichbar.{% endif %}</p></div>
+    <form method="post" action="{{ url_for('verwaltung_wartung') }}">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="aktiv" value="{{ '0' if wartung_aktiv else '1' }}">
+        <button class="button {% if wartung_aktiv %}danger{% else %}warning-button{% endif %}" type="submit">Wartung {% if wartung_aktiv %}beenden{% else %}einschalten{% endif %}</button>
+    </form>
+</section>
+
+<section class="card database-card">
+    <div>
+        <h2>Vollständige Datenbank</h2>
+        <p>Enthält alle Haushalte, Konten, Passwort-Hashes, Einstellungen und Protokolle. Diese Datei vertraulich und verschlüsselt aufbewahren.</p>
+        <a class="button secondary" href="{{ url_for('verwaltung_datenbank_download') }}">Komplette Datenbank herunterladen</a>
+    </div>
+    <form method="post" enctype="multipart/form-data" action="{{ url_for('verwaltung_datenbank_upload') }}" onsubmit="return confirm('Die aktuelle vollständige Datenbank wird durch den Stand der Sicherung ersetzt. Wirklich einspielen?');">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <label>Vollbackup auswählen<input type="file" name="datenbank_datei" accept=".db,application/vnd.sqlite3" required></label>
+        <label>Zur Bestätigung EINSPIELEN eingeben<input name="bestaetigung" autocomplete="off" required></label>
+        <button class="button danger" type="submit">Komplette Datenbank einspielen</button>
+    </form>
+</section>
+
+<section class="card update-card">
+    <div>
+        <h2>Programm-Update einspielen</h2>
+        <p>Lädt ein vorbereitetes ToDo-Battle-Update hoch, prüft Pfade sowie Python-/Template-Syntax und ersetzt nur die im ZIP enthaltenen Dateien. Das ZIP wird danach automatisch gelöscht.</p>
+    </div>
+    <form method="post" enctype="multipart/form-data" action="{{ url_for('verwaltung_update_upload') }}" onsubmit="return confirm('Programmdateien jetzt durch den Inhalt des geprüften ZIP-Updates ersetzen?');">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <label>Update-ZIP auswählen<input type="file" name="update_datei" accept=".zip,application/zip" required></label>
+        <label>Zur Bestätigung UPDATE eingeben<input name="bestaetigung" autocomplete="off" required></label>
+        <button class="button update-button" type="submit">Update prüfen und einspielen</button>
+    </form>
+    <p class="privacy-hint">{% if auto_reload_eingerichtet %}Nach einem erfolgreichen Update wird die Web-App automatisch neu geladen.{% else %}Automatischer Reload ist noch nicht eingerichtet; nach einem Update bitte im PythonAnywhere-Webbereich auf „Reload“ klicken.{% endif %}</p>
+    {% if auto_reload %}
+    <p id="autoReloadStatus" class="notice">{% if auto_reload_eingerichtet %}Update installiert. Automatischer Reload wird gestartet …{% else %}Update installiert. Bitte die Web-App einmal manuell bei PythonAnywhere neu laden.{% endif %}</p>
+    {% endif %}
+</section>
+
+{% if auto_reload and auto_reload_eingerichtet %}
+<script>
+(function () {
+    const status = document.getElementById('autoReloadStatus');
+    const bisherigerProzess = '{{ app_start_token }}';
+    let pruefversuche = 0;
+    let reloadAbgelehnt = false;
+    const formular = new FormData();
+    formular.append('_csrf_token', '{{ csrf_token() }}');
+    const bereinigteAdresse = new URL(window.location.href);
+    bereinigteAdresse.searchParams.delete('auto_reload');
+    window.history.replaceState(null, '', bereinigteAdresse.pathname + bereinigteAdresse.search + bereinigteAdresse.hash);
+
+    function aufNeustartWarten() {
+        status.textContent = 'Die App wird neu geladen. Einen Moment bitte …';
+        window.setTimeout(function pruefen() {
+            if (reloadAbgelehnt) return;
+            pruefversuche += 1;
+            if (pruefversuche > 30) {
+                status.textContent = 'Der automatische Reload konnte nicht bestätigt werden. Bitte bei PythonAnywhere einmal manuell auf „Reload“ klicken.';
+                return;
+            }
+            fetch('{{ url_for("verwaltung_webapp_status") }}', {cache: 'no-store', credentials: 'same-origin'})
+                .then(function (antwort) {
+                    return antwort.ok ? antwort.json() : Promise.reject();
+                })
+                .then(function (daten) {
+                    if (daten.app_start_token && daten.app_start_token !== bisherigerProzess) {
+                            window.location.replace('{{ url_for("verwaltung", meldung="Update installiert und Web-App automatisch neu geladen.") }}');
+                    } else {
+                        window.setTimeout(pruefen, 2000);
+                    }
+                })
+                .catch(function () { window.setTimeout(pruefen, 2000); });
+        }, 4000);
+    }
+
+    aufNeustartWarten();
+    fetch('{{ url_for("verwaltung_webapp_reload") }}', {
+        method: 'POST', body: formular, credentials: 'same-origin'
+    })
+        .then(function (antwort) {
+            return antwort.json().then(function (daten) {
+                if (!antwort.ok || !daten.success) {
+                    reloadAbgelehnt = true;
+                    throw new Error(daten.error || 'Reload fehlgeschlagen.');
+                }
+            });
+        })
+        .catch(function (fehler) {
+            if (reloadAbgelehnt) {
+                status.textContent = fehler.message + ' Bitte bei PythonAnywhere einmal manuell auf „Reload“ klicken.';
+            } else {
+                status.textContent = 'Reload wurde angefordert. Die App wird neu gestartet und gleich erneut geprüft …';
+            }
+        });
+}());
+</script>
+{% endif %}
+
+{% if automatisch_gesperrte_konten %}
+<section class="card login-lock-alert" role="alert">
+    <h2>Automatisch gesperrte Konten</h2>
+    <p>Diese Konten wurden nach {{ max_login_fehlversuche }} falschen Anmeldeversuchen gesperrt. Bitte erst nach Rücksprache wieder freigeben.</p>
+    <ul>
+        {% for account in automatisch_gesperrte_konten %}
+        <li><strong>{{ account.username or 'Umstellung noch offen' }}</strong> – gesperrt am {{ account.automatisch_gesperrt_am }}</li>
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}
+
+<section class="card">
+    <h2>Konten und Aktivität</h2>
+    <p><strong>Gerade aktiv: {{ online_anzahl }}</strong> · Als aktiv gilt eine Nutzung innerhalb der letzten 15 Minuten. Es werden keine IP-Adressen gespeichert.</p>
+    <div class="table-wrap"><table>
+        <thead><tr><th>Konto</th><th>Haushalt</th><th>Registriert</th><th>Letzter Login</th><th>Zuletzt aktiv</th><th>Aktionen</th></tr></thead>
+        <tbody>
+        {% for account in accounts %}
+        <tr>
+            <td>
+                <form class="inline-form" method="post" action="{{ url_for('verwaltung_account') }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="account_id" value="{{ account.id }}">
+                    <input type="text" name="username" value="{{ account.username or '' }}" placeholder="Umstellung noch offen" {% if account.username == 'buengi1986' %}readonly{% endif %} required>
+                    <button class="button" type="submit" {% if account.username == 'buengi1986' %}disabled{% endif %}>Speichern</button>
+                </form>
+                {% if account.passwortwechsel_noetig %}<span class="badge warning">Passwortwechsel offen</span>{% endif %}
+                {% if account.gesperrt %}<span class="badge locked">Gesperrt{% if account.sperrgrund %}: {{ account.sperrgrund }}{% endif %}</span>{% endif %}
+                {% if account.login_fehlversuche and not account.gesperrt %}<span class="badge warning">{{ account.login_fehlversuche }} fehlgeschlagene Anmeldung{% if account.login_fehlversuche != 1 %}en{% endif %}</span>{% endif %}
+            </td>
+            <td><a href="{{ url_for('verwaltung_haushalt', haushalt_id=account.haushalt_id) }}">#{{ account.haushalt_id }} · {{ account.einladungscode }}</a></td>
+            <td>{{ account.erstellt_am }}</td><td>{{ account.letzter_login_am or 'Noch nie' }}</td><td>{% if account.ist_online %}<span class="badge online">Gerade aktiv</span><br>{% endif %}{{ account.zuletzt_aktiv_am or 'Noch nie' }}</td>
+            <td>
+                <form method="post" action="{{ url_for('verwaltung_passwort_reset') }}" onsubmit="return confirm('Passwort dieses Kontos wirklich zurücksetzen? Alte Sitzungen werden ungültig.');">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="account_id" value="{{ account.id }}">
+                    <button class="button danger" type="submit" {% if account.username == 'buengi1986' %}disabled title="Eigenes Passwort in der App ändern"{% endif %}>Passwort zurücksetzen</button>
+                </form>
+                <form class="stack-form" method="post" action="{{ url_for('verwaltung_account_status') }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="account_id" value="{{ account.id }}"><input type="hidden" name="aktion" value="{{ 'entsperren' if account.gesperrt else 'sperren' }}">
+                    {% if not account.gesperrt %}<input name="sperrgrund" maxlength="200" placeholder="Grund (optional)" {% if account.username == 'buengi1986' %}disabled{% endif %}>{% endif %}
+                    <button class="button {% if account.gesperrt %}success{% else %}warning-button{% endif %}" type="submit" {% if account.username == 'buengi1986' %}disabled{% endif %}>{{ 'Entsperren' if account.gesperrt else 'Sperren' }}</button>
+                </form>
+                {% if account.username != 'buengi1986' %}
+                <form class="stack-form delete-account-form" method="post" action="{{ url_for('verwaltung_account_loeschen') }}" onsubmit="return confirm('Nur das Konto wird gelöscht. Haushaltsdaten bleiben erhalten. Wirklich fortfahren?');">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="account_id" value="{{ account.id }}"><input name="bestaetigung" placeholder="LOESCHEN eingeben" autocomplete="off" required><button class="button danger" type="submit">Benutzer löschen</button>
+                </form>
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table></div>
+</section>
+
+<section class="card">
+    <h2>Haushalte</h2>
+    <div class="household-grid">
+    {% for haushalt in haushalte %}
+        <div class="household">
+            <a href="{{ url_for('verwaltung_haushalt', haushalt_id=haushalt.id) }}"><strong>Haushalt #{{ haushalt.id }}</strong></a><span>Code: {{ haushalt.einladungscode }}</span>
+            <span>{{ haushalt.accounts }} Konten · {{ haushalt.mitglieder }} Mitglieder</span>
+        </div>
+    {% endfor %}
+    </div>
+</section>
+
+<section class="card">
+    <h2>Seitenaufrufe</h2><p>Tägliche Gesamtzahlen ohne IP-Adresse, Gerätedaten oder Benutzerprofil. Deine angemeldeten Aufrufe der App-Startseite werden nicht mitgezählt.</p>
+    <div class="table-wrap compact-table"><table><thead><tr><th>Tag</th><th>Seite</th><th>Aufrufe</th></tr></thead><tbody>{% for wert in seitenaufrufe %}<tr><td>{{ wert.tag }}</td><td>{{ 'Login' if wert.seite == 'login' else 'App-Startseite' }}</td><td>{{ wert.anzahl }}</td></tr>{% else %}<tr><td colspan="3">Noch keine Aufrufe gezählt.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+
+<section class="card">
+    <h2>Gast-Demo</h2>
+    <p>Es werden ausschließlich anonyme Start-, Aktiv- und Endzahlen gespeichert. Namen, Aufgaben, Punkte und Gutscheine bleiben im Browser der Besucher.</p>
+    <div class="table-wrap compact-table"><table><thead><tr><th>Tag</th><th>Gestartet</th><th>Noch aktiv</th><th>Beendet/abgelaufen</th></tr></thead><tbody>{% for wert in demo_statistik %}<tr><td>{{ wert.tag }}</td><td>{{ wert.gestartet }}</td><td>{{ wert.aktiv }}</td><td>{{ wert.beendet }}</td></tr>{% else %}<tr><td colspan="4">Noch keine Gast-Demo gestartet.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+
+<section class="card">
+    <h2>Ältere anonyme Statistik</h2><p>Nach 90 Tagen bleiben von Änderungsprotokollen nur Monat, Aktionsart und Anzahl übrig. Wer die Änderung vorgenommen hat, ist dann nicht mehr erkennbar.</p>
+    <div class="table-wrap compact-table"><table><thead><tr><th>Monat</th><th>Aktion</th><th>Anzahl</th></tr></thead><tbody>{% for wert in alte_statistik %}<tr><td>{{ wert.monat }}</td><td>{{ wert.aktion }}</td><td>{{ wert.anzahl }}</td></tr>{% else %}<tr><td colspan="3">Noch keine archivierten Monatszahlen.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+
+<section class="card">
+    <h2>Änderungsprotokoll</h2>
+    <p>Die letzten 200 Einträge werden angezeigt. Nach {{ aufbewahrung }} Tagen werden Personen- und Haushaltsbezug entfernt und nur anonyme Monatszahlen behalten.</p>
+    <div class="table-wrap"><table>
+        <thead><tr><th>Zeitpunkt</th><th>Wer</th><th>Haushalt</th><th>Was</th><th>Objekt</th><th>Zusatz</th></tr></thead>
+        <tbody>
+        {% for eintrag in audit %}
+        <tr><td>{{ eintrag.erstellt_am }}</td><td>{{ eintrag.account_email or 'System' }}</td><td>{{ eintrag.haushalt_id or '–' }}</td><td>{{ eintrag.aktion }}</td><td>{{ eintrag.objekt_art }}{% if eintrag.objekt_id %} #{{ eintrag.objekt_id }}{% endif %}</td><td><code>{{ eintrag.details }}</code></td></tr>
+        {% else %}<tr><td colspan="6">Noch keine Änderungen protokolliert.</td></tr>{% endfor %}
+        </tbody>
+    </table></div>
+</section>
+<script src="{{ url_for('static', filename='session-timer.js', v='20260831-v6') }}"></script>
+</body>
+</html>

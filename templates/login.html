@@ -3,29 +3,186 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ToDo-Battle - Login</title>
+<title>ToDo-Battle – Haushaltsaufgaben gemeinsam spielerisch erledigen</title>
+<meta name="description" content="Mit ToDo-Battle verteilt ihr Haushaltsaufgaben, sammelt Punkte und motiviert euch als Familie, Paar oder WG. Kostenlos registrieren oder direkt einloggen.">
+<meta name="robots" content="noindex, follow">
+<link rel="canonical" href="https://buengi1986.pythonanywhere.com/login">
+<meta property="og:title" content="ToDo-Battle – Gemeinsam Aufgaben erledigen und Punkte sammeln">
+<meta property="og:description" content="Macht eure Haushaltsaufgaben zum freundschaftlichen Battle, sammelt Punkte und bleibt gemeinsam motiviert.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="de_DE">
+<meta property="og:site_name" content="ToDo-Battle">
+<meta property="og:url" content="https://buengi1986.pythonanywhere.com/login">
+<meta name="twitter:card" content="summary">
 <style>
     body { font-family: Arial, sans-serif; background: #f4f4f9; padding: 15px; max-width: 420px; margin: 60px auto; box-sizing: border-box; }
     .card { background: white; padding: 25px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); text-align: center; }
     h1 { font-size: 22px; margin-top: 0; }
     input { padding: 12px; font-size: 15px; margin: 8px 0; width: 100%; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; }
+    .backup-btn { background: #718096; color: white; padding: 6px 10px; border-radius: 4px; font-size: 12px; text-decoration: none; font-weight: bold; cursor: pointer; border: none; }
+    .backup-btn:hover { background: #4a5568; }
     .btn { color: white; border: none; padding: 14px 20px; border-radius: 5px; cursor: pointer; font-weight: bold; font-size: 16px; width: 100%; box-sizing: border-box; background: #2196F3; }
     .btn:hover { opacity: 0.9; }
     .error-box { background: #fff5f5; color: #c53030; border: 1px solid #feb2b2; padding: 10px; border-radius: 5px; font-size: 14px; margin-bottom: 10px; }
     .switch-link { margin-top: 15px; font-size: 14px; }
     .switch-link a { color: #2b6cb0; text-decoration: none; font-weight: bold; }
+.support-notice {
+    margin-top: 20px;
+    padding: 16px;
+    background: #f8f9fa;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    text-align: left;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.support-notice h3 {
+    margin-top: 0;
+    text-align: center;
+    font-size: 17px;
+}
+
+.support-notice p {
+    margin: 8px 0;
+}
 </style>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/public.css') }}?v=20260831-v8">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/mobile.css', v='20260831-v4') }}">
 </head>
 <body>
-<div class="card">
-    <h1>ToDo-Battle Login</h1>
+<header class="public-header">
+    <a href="/" class="public-brand">🚀 ToDo-Battle</a>
+    <a href="/register" class="header-link">Kostenlos registrieren</a>
+</header>
+
+{% if wartung_aktiv %}
+<div class="public-maintenance-notice" role="status">Aktuell finden Wartungsarbeiten statt. Eine normale Anmeldung ist vorübergehend nicht möglich.</div>
+{% endif %}
+
+<main class="public-layout login-layout">
+<section class="public-intro">
+    <p class="eyebrow">Haushaltsaufgaben gemeinsam schaffen</p>
+    <h1>Mehr Motivation im Haushalt – mit Aufgaben, Punkten und Belohnungen</h1>
+    <p class="intro-text">ToDo-Battle macht aus dem täglichen Aufräumen, Putzen oder Einkaufen ein freundliches Spiel. Jeder sieht, was zu tun ist, sammelt Punkte für erledigte Aufgaben und kann sich gemeinsame Belohnungen verdienen.</p>
+
+    <div class="benefit-grid" aria-label="Vorteile von ToDo-Battle">
+        <article class="benefit-card"><span aria-hidden="true">✅</span><h2>Aufgaben verteilen</h2><p>Alle sehen übersichtlich, was erledigt werden kann.</p></article>
+        <article class="benefit-card"><span aria-hidden="true">⭐</span><h2>Punkte sammeln</h2><p>Erledigte Aufgaben werden sichtbar und fair belohnt.</p></article>
+        <article class="benefit-card"><span aria-hidden="true">🎁</span><h2>Gutscheine nutzen</h2><p>Punkte können für selbst festgelegte Wünsche eingesetzt werden.</p></article>
+    </div>
+
+    <section class="how-it-works">
+        <h2>So einfach funktioniert es</h2>
+        <ol>
+            <li>Haushalt kostenlos erstellen oder einem Haushalt per Einladungscode beitreten.</li>
+            <li>Familienmitglieder, Aufgaben, Punkte und Belohnungen eintragen.</li>
+            <li>Aufgaben erledigen, Fortschritt sehen und euch gegenseitig motivieren.</li>
+        </ol>
+    </section>
+    <p class="privacy-note">🔒 Jeder Haushalt hat einen eigenen geschützten Bereich. Andere Haushalte können eure Aufgaben und Punkte nicht sehen.</p>
+</section>
+
+<section class="card auth-card" aria-labelledby="login-heading">
+    <h2 id="login-heading">Willkommen zurück</h2>
+    <p class="auth-intro">Melde dich an und macht dort weiter, wo ihr aufgehört habt.</p>
+    <p class="session-hint">Zu deiner Sicherheit wirst du nach 24 Stunden ohne Nutzung automatisch abgemeldet.</p>
     {% if error %}<div class="error-box">{{ error }}</div>{% endif %}
-    <form action="/login" method="POST">
-        <input type="email" name="email" placeholder="E-Mail-Adresse" required autofocus>
-        <input type="password" name="passwort" placeholder="Passwort" required>
+    <form id="loginForm" action="/login" method="POST">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <label for="loginName">Nutzername oder bisherige E-Mail-Adresse</label>
+        <input type="text" id="loginName" name="kennung" placeholder="Dein Nutzername" autocomplete="username" required autofocus>
+        <p class="password-help">Wenn du noch keinen Nutzernamen gewählt hast, kannst du dich einmalig weiterhin mit deiner bisherigen E-Mail-Adresse anmelden.</p>
+        <label for="loginPassword">Passwort</label>
+        <input type="password" id="loginPassword" name="passwort" placeholder="Dein Passwort" autocomplete="current-password" required>
         <button type="submit" class="btn">Einloggen</button>
     </form>
-    <div class="switch-link">Noch keinen Haushalt? <a href="/register">Jetzt registrieren</a></div>
-</div>
+
+<section class="support-notice">
+    <h3>💡 Unterstütze die Weiterentwicklung</h3>
+    <p>
+        ToDo-Battle wird von mir in meiner Freizeit entwickelt und kontinuierlich verbessert.
+        Für meine Entwicklungswerkzeuge, unter anderem Codex, fallen aktuell rund
+        <strong>23 € monatlich</strong> an.
+    </p>
+    <p>
+        Da ich diese Kosten momentan selbst trage, kann die Weiterentwicklung zeitweise
+        etwas langsamer vorangehen.
+    </p>
+    <p>
+        Wenn dir ToDo-Battle gefällt und du die weitere Entwicklung unterstützen möchtest,
+        kannst du mit einem freiwilligen Beitrag helfen. ❤️
+    </p>
+
+    <a href="https://www.paypal.com/pools/c/9sbuaDYTh0" target="_blank" rel="noopener noreferrer" class="backup-btn" style="background:#0070ba;">Freiwillig unterstützen ❤️</a>
+
+</section>
+
+    <div class="switch-link">Neu bei ToDo-Battle? <a href="/register">Haushalt kostenlos erstellen oder beitreten</a></div>
+</section>
+</main>
+
+<footer class="public-footer">
+    <div class="public-footer-version">
+        <span>ToDo-Battle v0.4 by buengi1986</span>
+        <span>Aktualisiert am: 31.08.2026</span>
+    </div>
+</footer>
+<script>
+function passwortSchalterEinrichten() {
+    document.querySelectorAll('input[type="password"]').forEach(function (eingabe) {
+        if (eingabe.parentElement.classList.contains('password-input-row')) return;
+        const zeile = document.createElement('div');
+        zeile.className = 'password-input-row';
+        eingabe.parentNode.insertBefore(zeile, eingabe);
+        zeile.appendChild(eingabe);
+        const schalter = document.createElement('button');
+        schalter.type = 'button';
+        schalter.className = 'password-toggle-button';
+        schalter.innerHTML = '<svg class="password-eye password-eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"></path><circle cx="12" cy="12" r="3"></circle><line x1="3" y1="3" x2="21" y2="21"></line></svg><svg class="password-eye password-eye-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
+        schalter.setAttribute('aria-label', 'Passwort anzeigen');
+        schalter.addEventListener('pointerdown', function (event) {
+            event.preventDefault();
+        });
+        schalter.addEventListener('click', function (event) {
+            event.preventDefault();
+            const scrollX = window.scrollX;
+            const scrollY = window.scrollY;
+            const wirdSichtbar = eingabe.type === 'password';
+            eingabe.type = wirdSichtbar ? 'text' : 'password';
+            schalter.classList.toggle('is-visible', wirdSichtbar);
+            schalter.setAttribute('aria-label', wirdSichtbar ? 'Passwort ausblenden' : 'Passwort anzeigen');
+            eingabe.focus({preventScroll: true});
+            window.scrollTo(scrollX, scrollY);
+        });
+        zeile.appendChild(schalter);
+    });
+}
+
+passwortSchalterEinrichten();
+document.getElementById('loginPassword').addEventListener('keydown', function (event) {
+    if (event.key === 'Enter') {
+        event.preventDefault();
+        document.getElementById('loginForm').requestSubmit();
+    }
+});
+</script>
+<script>
+(function wartungBeobachten() {
+    const anfangsstatus = {{ 'true' if wartung_aktiv else 'false' }};
+    window.setTimeout(function statusPruefen() {
+        fetch('{{ url_for("wartung_status") }}', {cache: 'no-store', credentials: 'same-origin'})
+            .then(function (antwort) { return antwort.ok ? antwort.json() : Promise.reject(); })
+            .then(function (daten) {
+                if (Boolean(daten.aktiv) !== anfangsstatus) {
+                    window.location.reload();
+                    return;
+                }
+                window.setTimeout(statusPruefen, 5000);
+            })
+            .catch(function () { window.setTimeout(statusPruefen, 5000); });
+    }, 5000);
+}());
+</script>
 </body>
 </html>

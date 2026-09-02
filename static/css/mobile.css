@@ -1,0 +1,27 @@
+html,
+body {
+    max-inline-size: 100%;
+    overflow-x: hidden;
+    overscroll-behavior-x: none;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
+body > * {
+    min-inline-size: 0;
+}
+
+img,
+canvas,
+video,
+iframe {
+    max-inline-size: 100%;
+}
+
+@media (max-width: 820px) {
+    input:not([type="checkbox"]):not([type="radio"]),
+    select,
+    textarea {
+        font-size: 16px !important;
+    }
+}

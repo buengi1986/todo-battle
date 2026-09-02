@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>ToDo-Battle: Die spielerische ToDo App & Putzplan für Paare</title>
+<meta name="description" content="Kostenlose ToDo App mit Gamification für euren Haushalt. Aufgaben spielerisch organisieren, Punkte sammeln und Belohnungen im Battle für Paare & WGs sichern!">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://buengi1986.pythonanywhere.com/">
+
+<!-- Open Graph (für Social Media / WhatsApp) -->
+<meta property="og:title" content="ToDo-Battle: Die spielerische ToDo App & Putzplan für Paare">
+<meta property="og:description" content="Kostenlose ToDo App mit Gamification für euren Haushalt. Punkte sammeln und Belohnungen sichern.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="de_DE">
+<meta property="og:site_name" content="ToDo-Battle">
+<meta property="og:url" content="https://buengi1986.pythonanywhere.com/">
+<meta property="og:image" content="https://buengi1986.pythonanywhere.com/static/todobattle-haushaltsaufgaben-vorschau.svg">
+<meta property="og:image:alt" content="ToDo-Battle App-Vorschau mit fiktiven Aufgaben, Punkten und Bestenliste">
+<meta name="twitter:card" content="summary_large_image">
+
+<link rel="stylesheet" href="{{ url_for('static', filename='css/public.css') }}?v=20260831-v14">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/mobile.css', v='20260831-v4') }}">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "ToDo-Battle",
+  "url": "https://buengi1986.pythonanywhere.com/",
+  "image": "https://buengi1986.pythonanywhere.com/static/todobattle-haushaltsaufgaben-vorschau.svg",
+  "description": "Spielerischer Putzplan für Paare, Familien und WGs zum Verteilen von Haushaltsaufgaben, Sammeln von Punkten und Erstellen eigener Belohnungen.",
+  "applicationCategory": "LifestyleApplication",
+  "operatingSystem": "Webbrowser",
+  "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}
+}
+</script>
+</head>
+<body>
+<header class="public-header">
+    <a href="/" class="public-brand">🚀 ToDo-Battle</a>
+</header>
+{% if wartung_aktiv %}<div class="public-maintenance-notice" role="status">Aktuell finden Wartungsarbeiten statt. Du kannst dich später wieder anmelden oder registrieren.</div>{% endif %}
+<main class="public-layout landing-layout">
+    <section class="public-intro landing-hero">
+        <p class="eyebrow">Der spielerische Putzplan für euren Haushalt</p>
+        <h1>Die spielerische ToDo App für euren Haushalt – als Paar, Familie oder WG</h1>
+        <p class="intro-text">ToDo-Battle hilft Paaren, Familien und WGs, Haushaltsaufgaben fair und mit mehr Motivation zu erledigen. Ihr bestimmt selbst eure Aufgaben, Punkte und Belohnungen.</p>
+        <div class="landing-actions">
+            <a class="btn" href="{{ url_for('login') }}">Einloggen</a>
+            <a class="btn register-button" href="{{ url_for('register') }}">Kostenlos registrieren</a>
+            <form action="{{ url_for('demo_starten') }}" method="post">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                <button class="btn demo-button" type="submit">Gast-Demo ausprobieren</button>
+            </form>
+            <a class="btn whatsapp-share-button" href="https://wa.me/?text=Schau%20dir%20ToDo-Battle%20an%3A%20Haushaltsaufgaben%20spielerisch%20organisieren%20%F0%9F%9A%80%0Ahttps%3A%2F%2Fbuengi1986.pythonanywhere.com%2F" target="_blank" rel="noopener noreferrer" aria-label="ToDo-Battle über WhatsApp teilen">💬 Über WhatsApp teilen</a>
+        </div>
+
+        <figure class="app-preview">
+            <img src="{{ url_for('static', filename='todobattle-haushaltsaufgaben-vorschau.svg', v='20260831-v14') }}" width="1200" height="760" loading="eager" fetchpriority="high" alt="ToDo-Battle App mit den erfundenen Kämpfern Mia und Leo, Aufgaben, Punkten, Gutschein und Bestenliste">
+            <figcaption>So kann euer spielerischer Putzplan aussehen. Alle gezeigten Namen, Aufgaben und Punkte sind frei erfunden.</figcaption>
+        </figure>
+
+        <div class="benefit-grid" aria-label="Vorteile von ToDo-Battle">
+            <article class="benefit-card"><span aria-hidden="true">✅</span><h2>Aufgaben verteilen</h2><p>Alle sehen übersichtlich, was im Haushalt erledigt werden kann.</p></article>
+            <article class="benefit-card"><span aria-hidden="true">⭐</span><h2>Punkte sammeln</h2><p>Jede erledigte Aufgabe bringt euch im freundlichen Battle voran.</p></article>
+            <article class="benefit-card"><span aria-hidden="true">🎁</span><h2>Belohnungen genießen</h2><p>Erstellt eigene Gutscheine für Dinge, über die ihr euch wirklich freut.</p></article>
+        </div>
+
+        <section class="how-it-works">
+            <h2>Eure gemeinsame ToDo Liste in drei einfachen Schritten</h2>
+            <ol>
+                <li>Eigenen Haushalt erstellen oder per Einladungscode beitreten.</li>
+                <li>Namen, Aufgaben und Belohnungen anlegen.</li>
+                <li>Aufgaben erledigen, Punkte sammeln und die Bestenliste erobern.</li></ol>
+        </section>
+
+        <p class="privacy-note">🔒 Jeder echte Haushalt besitzt einen eigenen geschützten Bereich. Die Gast-Demo bleibt 24 Stunden ausschließlich in deinem Browser.</p>
+    </section>
+</main>
+<footer class="public-footer"><div class="public-footer-version"><span>ToDo-Battle v0.4 by buengi1986</span><span>Aktualisiert am: 01.09.2026</span></div></footer>
+</body>
+</html>

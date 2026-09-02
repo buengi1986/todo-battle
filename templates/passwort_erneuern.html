@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="de">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="robots" content="noindex, nofollow"><title>Neues Passwort festlegen – ToDo-Battle</title><link rel="stylesheet" href="{{ url_for('static', filename='css/public.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='css/mobile.css', v='20260831-v4') }}"></head>
+<body><main class="public-layout error-page-layout"><section class="card auth-card error-page-card"><h1>Neues Passwort festlegen</h1><p>Dein Passwort wurde zurückgesetzt. Lege jetzt ein eigenes Passwort fest, bevor du ToDo-Battle weiter nutzt.</p><p>Mindestens 8 Zeichen mit Großbuchstabe, Kleinbuchstabe und Zahl.</p>{% if error %}<div class="error-box">{{ error }}</div>{% endif %}<form method="post"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><label for="newPassword">Neues Passwort</label><input id="newPassword" type="password" name="neues_passwort" autocomplete="new-password" required autofocus><label for="repeatPassword">Passwort wiederholen</label><input id="repeatPassword" type="password" name="passwort_wiederholen" autocomplete="new-password" required><button class="btn" type="submit">Passwort speichern</button></form></section></main><script>
+function passwortSchalterEinrichten() {
+    document.querySelectorAll('input[type="password"]').forEach(function (eingabe) {
+        if (eingabe.parentElement.classList.contains('password-input-row')) return;
+        const zeile = document.createElement('div');
+        zeile.className = 'password-input-row';
+        eingabe.parentNode.insertBefore(zeile, eingabe);
+        zeile.appendChild(eingabe);
+        const schalter = document.createElement('button');
+        schalter.type = 'button';
+        schalter.className = 'password-toggle-button';
+        schalter.innerHTML = '<svg class="password-eye password-eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"></path><circle cx="12" cy="12" r="3"></circle><line x1="3" y1="3" x2="21" y2="21"></line></svg><svg class="password-eye password-eye-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
+        schalter.setAttribute('aria-label', 'Passwort anzeigen');
+        schalter.addEventListener('pointerdown', function (event) {
+            event.preventDefault();
+        });
+        schalter.addEventListener('click', function (event) {
+            event.preventDefault();
+            const scrollX = window.scrollX;
+            const scrollY = window.scrollY;
+            const wirdSichtbar = eingabe.type === 'password';
+            eingabe.type = wirdSichtbar ? 'text' : 'password';
+            schalter.classList.toggle('is-visible', wirdSichtbar);
+            schalter.setAttribute('aria-label', wirdSichtbar ? 'Passwort ausblenden' : 'Passwort anzeigen');
+            eingabe.focus({preventScroll: true});
+            window.scrollTo(scrollX, scrollY);
+        });
+        zeile.appendChild(schalter);
+    });
+}
+passwortSchalterEinrichten();
+</script><script>
+(function wartungBeobachten() {
+    window.setTimeout(function statusPruefen() {
+        fetch('{{ url_for("wartung_status") }}', {cache: 'no-store', credentials: 'same-origin'})
+            .then(function (antwort) { return antwort.ok ? antwort.json() : Promise.reject(); })
+            .then(function (daten) {
+                if (daten.zugriff_gesperrt) {
+                    window.location.replace('{{ url_for("wartung") }}');
+                    return;
+                }
+                window.setTimeout(statusPruefen, 5000);
+            })
+            .catch(function () { window.setTimeout(statusPruefen, 5000); });
+    }, 5000);
+}());
+</script></body>
+</html>
